@@ -1,0 +1,5 @@
+Initial 1.0.0 release of Pocket Platoon:
+- 12 Campaign missions (24 phases) across 4 theaters + 4 bosses and endless Arcade Blitz
+- 3-fireteam squad splitting with overwatch AI, 120-recruit roster, 16 ranks, and 4 playable vehicles
+- Twin-Stick or Tap Command controls, left-handed toggle, 16-bit audio modes, haptics, and Reduced Motion
+- 100% offline, zero ads, and zero tracking

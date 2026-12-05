@@ -1,0 +1,17 @@
+Pocket Platoon is a 16-bit top-down tactical squad shooter built for Android. Draft a 120-recruit roster, split your squad into three independent fireteams, command playable vehicles, and battle across four themed theaters.
+
+TACTICAL SQUAD & VEHICLE COMBAT
+- 3-Fireteam Squad Splitting: divide your squad into Alpha, Bravo, and Charlie fireteams; unselected teams hold ground and lay down automated overwatch fire.
+- 4 Playable Vehicles: board and pilot Jeeps, Arctic Skidoos, heavy Tanks that crush barricades, and Choppers that fly over deep water and walls.
+- 12 Missions (24 Phases) & 4 Bosses: fight across Emerald Jungle, Frostbite & Sandstorm, Temporal Rift, and Xeno Mothership theaters with destructible cover and terrain hazards.
+- 120-Recruit Roster & Promotions: earn 16 rank tiers from Private to General to tighten rifle spread and boost fire rate, with fallen troopers honored on Memorial Hill.
+
+MODES, ORDNANCE & MOBILE CONTROLS
+- Tactical, Classic 1993 & Arcade Blitz: play with forgiving tactical HP and checkpoints, classic 1-hit high-stakes rules, or an endless Arcade Blitz wave gauntlet.
+- Heavy Ordnance: deploy parabolic grenades, bazooka rockets, homing missiles, EMP stun grenades, and airstrike flares.
+- Flexible Controls & Audio: choose Twin-Stick or classic Tap Command with left-handed layout support, hardware keyboard/mouse shortcuts, 16-bit or classic 4-channel SFX audio, haptics, and Reduced Motion.
+
+100% OFFLINE & AD-FREE
+Zero ads, zero accounts, zero tracking, and zero internet permission required. Your campaign saves, roster, and high scores stay privately on your device.
+
+Source code & feedback: https://github.com/guyguy2/PocketPlatoon
