@@ -1,5 +1,7 @@
 Pocket Platoon is a 16-bit top-down tactical squad shooter built for Android. Draft a 120-recruit roster, split your squad into three independent fireteams, command playable vehicles, and battle across four themed theaters.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 TACTICAL SQUAD & VEHICLE COMBAT
 - 3-Fireteam Squad Splitting: divide your squad into Alpha, Bravo, and Charlie fireteams; unselected teams hold ground and lay down automated overwatch fire.
 - 4 Playable Vehicles: board and pilot Jeeps, Arctic Skidoos, heavy Tanks that crush barricades, and Choppers that fly over deep water and walls.
