@@ -532,9 +532,10 @@ class PlatoonHudAndModals(
         modalCloseBtn = SimRect(card.x + 24f, card.y + 22f, card.w - 48f, 48f)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX + worldW, bottomY + worldH, card, GameUiPalette.ACCENT_PRIMARY)
+        val trustPillW = 348f
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, card.centerX - 140f, card.y + card.h - 196f, 280f, 30f, 15f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, card.centerX - trustPillW * 0.5f, card.y + card.h - 196f, trustPillW, 30f, 15f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, aboutPrivacyBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, aboutRateBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, modalCloseBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
@@ -545,13 +546,18 @@ class PlatoonHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "POCKET PLATOON", card.centerX, card.y + card.h - 118f, 0.74f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(
             batch, sprites.font, layout,
-            "v${buildInfo.versionName} (${buildInfo.versionCode}) - HappyPuppyApps",
-            card.centerX, card.y + card.h - 144f, 0.46f, GameUiPalette.TEXT_SECONDARY,
+            "v${buildInfo.versionName} (${buildInfo.versionCode}) - Happy Puppy Apps",
+            card.centerX, card.y + card.h - 144f, 0.44f, GameUiPalette.TEXT_SECONDARY,
         )
+        val trustText = "Offline - Ad-free - No data collected"
+        val trustMaxW = trustPillW - 22f
+        sprites.font.data.setScale(0.43f)
+        layout.setText(sprites.font, trustText)
+        val trustScale = if (layout.width > trustMaxW && layout.width > 0f) 0.43f * (trustMaxW / layout.width) else 0.43f
         GameUiPrimitives.drawCenteredText(
             batch, sprites.font, layout,
-            "Offline-first - No data collected",
-            card.centerX, card.y + card.h - 181f, 0.46f, GameUiPalette.ACCENT_SUCCESS,
+            trustText,
+            card.centerX, card.y + card.h - 181f, trustScale, GameUiPalette.ACCENT_SUCCESS,
         )
         GameUiPrimitives.drawCenteredText(
             batch, sprites.font, layout,
