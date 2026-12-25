@@ -64,6 +64,7 @@ class PlatoonHudAndModals(
     var aboutPrivacyBtn = SimRect()
     var aboutRateBtn = SimRect()
     var modalCloseBtn = SimRect()
+    var modalCloseXBtn = SimRect()
     var resetConfirmYesBtn = SimRect()
     var resetConfirmCancelBtn = SimRect()
 
@@ -94,9 +95,10 @@ class PlatoonHudAndModals(
         shapes.color = GameUiPalette.BORDER_SUBTLE
         shapes.rect(leftX, bottomY + bar.y, worldW, 2f)
 
-        // Pause Button (>= 48 u)
+        // Pause Button (>= 48 u, Tier 1 vector pause bars)
         val pauseR = translateRect(lay.pauseButton, leftX, bottomY)
         GameUiPrimitives.drawButtonFilled(shapes, pauseR, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawPauseIcon(shapes, pauseR.centerX, pauseR.centerY, GameUiPalette.TEXT_PRIMARY)
 
         // Left Fireteam Rail
         drawRailButton(shapes, translateRect(lay.fireteamAll, leftX, bottomY), engine.activeFireteam == FireteamId.ALL, GameUiPalette.ACCENT_PRIMARY)
@@ -174,9 +176,7 @@ class PlatoonHudAndModals(
             leftX + worldW - 76f, hudCenterY, 0.52f, GameUiPalette.TEXT_PRIMARY,
         )
 
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "||", pauseR.centerX, pauseR.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY)
-
-        // Rail labels
+        // Rail labels (Pause uses Tier 1 vector icon)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ALL", leftX + lay.fireteamAll.centerX, bottomY + lay.fireteamAll.centerY, 0.50f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "A", leftX + lay.fireteamAlpha.centerX, bottomY + lay.fireteamAlpha.centerY, 0.54f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "B", leftX + lay.fireteamBravo.centerX, bottomY + lay.fireteamBravo.centerY, 0.54f, GameUiPalette.ACCENT_WARN)
@@ -235,8 +235,11 @@ class PlatoonHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, titleArcadeBtn, GameUiPalette.ACCENT_WARN, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, titleRulesetBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, titleHowToBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawHelpIcon(shapes, titleHowToBtn.centerX, titleHowToBtn.centerY, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.92f)
         GameUiPrimitives.drawButtonFilled(shapes, titleSettingsBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawSettingsGearIcon(shapes, titleSettingsBtn.centerX, titleSettingsBtn.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.92f)
         GameUiPrimitives.drawButtonFilled(shapes, titleAboutBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawInfoIcon(shapes, titleAboutBtn.centerX, titleAboutBtn.centerY, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.92f)
         shapes.end()
 
         batch.begin()
@@ -259,9 +262,6 @@ class PlatoonHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, if (hasSave) "NEW CAMPAIGN" else "BRIEFING", titleNewCampaignBtn.centerX, titleNewCampaignBtn.centerY, 0.50f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ARCADE BLITZ", titleArcadeBtn.centerX, titleArcadeBtn.centerY, 0.52f, GameUiPalette.BG_CANVAS)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RULESET: ${engine.settings.preferredRuleset.label}", titleRulesetBtn.centerX, titleRulesetBtn.centerY, 0.52f, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO", titleHowToBtn.centerX, titleHowToBtn.centerY, 0.50f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", titleSettingsBtn.centerX, titleSettingsBtn.centerY, 0.50f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT", titleAboutBtn.centerX, titleAboutBtn.centerY, 0.50f, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -308,16 +308,19 @@ class PlatoonHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, primaryModalBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        PlatoonUiIcons.drawRestartIcon(shapes, secondaryModalBtn.x + PlatoonUiControls.ICON_INSET_X, secondaryModalBtn.centerY, GameUiPalette.ACCENT_PRIMARY, 0.82f)
         GameUiPrimitives.drawButtonFilled(shapes, tertiaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        PlatoonUiIcons.drawSettingsGearIcon(shapes, tertiaryModalBtn.x + PlatoonUiControls.ICON_INSET_X, tertiaryModalBtn.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         GameUiPrimitives.drawButtonFilled(shapes, quaternaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        PlatoonUiIcons.drawHomeIcon(shapes, quaternaryModalBtn.x + PlatoonUiControls.ICON_INSET_X, quaternaryModalBtn.centerY, GameUiPalette.ACCENT_WARN, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         shapes.end()
 
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "OPERATION PAUSED", card.centerX, card.y + card.h - 36f, 0.80f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESUME", primaryModalBtn.centerX, primaryModalBtn.centerY, 0.62f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESTART PHASE", secondaryModalBtn.centerX, secondaryModalBtn.centerY, 0.58f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", tertiaryModalBtn.centerX, tertiaryModalBtn.centerY, 0.58f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", quaternaryModalBtn.centerX, quaternaryModalBtn.centerY, 0.58f, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESTART PHASE", secondaryModalBtn.centerX + PlatoonUiControls.ICON_TEXT_SHIFT_X, secondaryModalBtn.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", tertiaryModalBtn.centerX + PlatoonUiControls.ICON_TEXT_SHIFT_X, tertiaryModalBtn.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", quaternaryModalBtn.centerX + PlatoonUiControls.ICON_TEXT_SHIFT_X, quaternaryModalBtn.centerY, 0.56f, GameUiPalette.ACCENT_WARN)
         batch.end()
     }
 
@@ -381,6 +384,7 @@ class PlatoonHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, primaryModalBtn, borderCol, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        PlatoonUiIcons.drawHomeIcon(shapes, secondaryModalBtn.x + PlatoonUiControls.ICON_INSET_X, secondaryModalBtn.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         shapes.end()
 
         batch.begin()
@@ -392,7 +396,7 @@ class PlatoonHudAndModals(
             GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "NEW BEST!", card.centerX, card.y + card.h - 122f, 0.62f, GameUiPalette.ACCENT_WARN)
         }
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PLAY AGAIN", primaryModalBtn.centerX, primaryModalBtn.centerY, 0.62f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", secondaryModalBtn.centerX, secondaryModalBtn.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", secondaryModalBtn.centerX + PlatoonUiControls.ICON_TEXT_SHIFT_X, secondaryModalBtn.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -405,7 +409,7 @@ class PlatoonHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        val card = SimRect(leftX + (worldW - 640f) * 0.5f, bottomY + (worldH - 440f) * 0.5f, 640f, 440f)
+        val card = PlatoonUiControls.computeSettingsCard(leftX, bottomY, worldW, worldH)
         val colW = 286f
         val leftColX = card.x + 24f
         val rightColX = card.x + card.w - colW - 24f
@@ -422,10 +426,15 @@ class PlatoonHudAndModals(
         settingAboutBtn = SimRect(leftColX, card.y + 84f, colW, 48f)
         settingResetBtn = SimRect(rightColX, card.y + 84f, colW, 48f)
         settingCloseBtn = SimRect(card.x + 24f, card.y + 20f, card.w - 48f, 50f)
+        modalCloseXBtn = PlatoonUiControls.modalCloseXRect(card)
 
+        val st = engine.settings
+        val musicOn = st.musicMode != com.happypuppy.pocketplatoon.sim.MusicMode.OFF
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX + worldW, bottomY + worldH, card, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, modalCloseXBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawCloseIcon(shapes, modalCloseXBtn.centerX, modalCloseXBtn.centerY, GameUiPalette.TEXT_PRIMARY, 0.86f)
         for (btn in listOf(
             settingSoundBtn, settingMusicBtn, settingHapticsBtn, settingControlsBtn,
             settingLeftHandedBtn, settingAutoFireBtn, settingRulesetBtn, settingReducedMotionBtn,
@@ -433,22 +442,45 @@ class PlatoonHudAndModals(
         )) {
             GameUiPrimitives.drawButtonFilled(shapes, btn, GameUiPalette.SURFACE_ELEVATED, 10f)
         }
+        PlatoonUiIcons.drawSpeakerIcon(
+            shapes, settingSoundBtn.x + PlatoonUiControls.ICON_INSET_X, settingSoundBtn.centerY,
+            if (st.soundEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
+            muted = !st.soundEnabled, scale = 0.80f,
+        )
+        PlatoonUiIcons.drawMusicIcon(
+            shapes, settingMusicBtn.x + PlatoonUiControls.ICON_INSET_X, settingMusicBtn.centerY,
+            if (musicOn) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            muted = !musicOn, scale = 0.80f,
+        )
+        PlatoonUiIcons.drawHapticsIcon(
+            shapes, settingHapticsBtn.x + PlatoonUiControls.ICON_INSET_X, settingHapticsBtn.centerY,
+            if (st.hapticsEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
+            GameUiPalette.SURFACE_ELEVATED, muted = !st.hapticsEnabled, scale = 0.80f,
+        )
+        PlatoonUiIcons.drawMotionIcon(
+            shapes, settingReducedMotionBtn.x + PlatoonUiControls.ICON_INSET_X, settingReducedMotionBtn.centerY,
+            if (st.reducedMotion) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_SECONDARY,
+            reduced = st.reducedMotion, scale = 0.80f,
+        )
+        PlatoonUiIcons.drawInfoIcon(
+            shapes, settingAboutBtn.x + PlatoonUiControls.ICON_INSET_X, settingAboutBtn.centerY,
+            GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, scale = 0.78f,
+        )
         GameUiPrimitives.drawButtonFilled(shapes, settingResetBtn, Color.valueOf("3B1626"), 10f)
         GameUiPrimitives.drawButtonFilled(shapes, settingCloseBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
-        val st = engine.settings
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", card.centerX, card.y + card.h - 32f, 0.80f, GameUiPalette.TEXT_PRIMARY)
-        drawSettingText(batch, settingSoundBtn, "SFX: ${if (st.soundEnabled) "ON" else "OFF"}", st.soundEnabled)
-        drawSettingText(batch, settingMusicBtn, "MUSIC: ${st.musicMode.label}", st.musicMode != com.happypuppy.pocketplatoon.sim.MusicMode.OFF)
-        drawSettingText(batch, settingHapticsBtn, "HAPTICS: ${if (st.hapticsEnabled) "ON" else "OFF"}", st.hapticsEnabled)
+        drawSettingText(batch, settingSoundBtn, "SFX: ${if (st.soundEnabled) "ON" else "OFF"}", st.soundEnabled, shiftX = PlatoonUiControls.ICON_TEXT_SHIFT_X)
+        drawSettingText(batch, settingMusicBtn, "MUSIC: ${st.musicMode.label}", musicOn, shiftX = PlatoonUiControls.ICON_TEXT_SHIFT_X)
+        drawSettingText(batch, settingHapticsBtn, "HAPTICS: ${if (st.hapticsEnabled) "ON" else "OFF"}", st.hapticsEnabled, shiftX = PlatoonUiControls.ICON_TEXT_SHIFT_X)
         drawSettingText(batch, settingControlsBtn, "INPUT: ${st.controlScheme.label}", true)
         drawSettingText(batch, settingLeftHandedBtn, "LEFT-HANDED: ${if (st.leftHanded) "ON" else "OFF"}", st.leftHanded)
         drawSettingText(batch, settingAutoFireBtn, "AUTO-FIRE: ${if (st.autoFireAssist) "ON" else "OFF"}", st.autoFireAssist)
         drawSettingText(batch, settingRulesetBtn, "RULES: ${st.preferredRuleset.label}", st.preferredRuleset == Ruleset.TACTICAL)
-        drawSettingText(batch, settingReducedMotionBtn, "REDUCED MOTION: ${if (st.reducedMotion) "ON" else "OFF"}", st.reducedMotion)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT POCKET PLATOON", settingAboutBtn.centerX, settingAboutBtn.centerY, 0.48f, GameUiPalette.ACCENT_PRIMARY)
+        drawSettingText(batch, settingReducedMotionBtn, "REDUCED MOTION: ${if (st.reducedMotion) "ON" else "OFF"}", st.reducedMotion, shiftX = PlatoonUiControls.ICON_TEXT_SHIFT_X, scale = 0.44f)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT POCKET PLATOON", settingAboutBtn.centerX + PlatoonUiControls.ICON_TEXT_SHIFT_X, settingAboutBtn.centerY, 0.44f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESET PROGRESS", settingResetBtn.centerX, settingResetBtn.centerY, 0.48f, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DONE", settingCloseBtn.centerX, settingCloseBtn.centerY, 0.64f, GameUiPalette.BG_CANVAS)
         batch.end()
@@ -489,13 +521,17 @@ class PlatoonHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        val card = SimRect(leftX + (worldW - 560f) * 0.5f, bottomY + (worldH - 380f) * 0.5f, 560f, 380f)
+        val card = PlatoonUiControls.computeHowToCard(leftX, bottomY, worldW, worldH)
         modalCloseBtn = SimRect(card.x + 24f, card.y + 20f, card.w - 48f, 50f)
+        modalCloseXBtn = PlatoonUiControls.modalCloseXRect(card)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX + worldW, bottomY + worldH, card, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, modalCloseXBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawCloseIcon(shapes, modalCloseXBtn.centerX, modalCloseXBtn.centerY, GameUiPalette.TEXT_PRIMARY, 0.86f)
         GameUiPrimitives.drawButtonFilled(shapes, modalCloseBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
+        PlatoonUiIcons.drawBackArrowIcon(shapes, modalCloseBtn.centerX - 46f, modalCloseBtn.centerY, GameUiPalette.BG_CANVAS, 0.86f)
         shapes.end()
 
         batch.begin()
@@ -513,7 +549,7 @@ class PlatoonHudAndModals(
             GameUiPrimitives.drawLeftText(batch, sprites.font, layout, line, card.x + 26f, y, 0.45f, GameUiPalette.TEXT_PRIMARY)
             y -= 36f
         }
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "BACK", modalCloseBtn.centerX, modalCloseBtn.centerY, 0.62f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "BACK", modalCloseBtn.centerX + 12f, modalCloseBtn.centerY, 0.62f, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -526,15 +562,18 @@ class PlatoonHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        val card = SimRect(leftX + (worldW - 420f) * 0.5f, bottomY + (worldH - 380f) * 0.5f, 420f, 380f)
+        val card = PlatoonUiControls.computeAboutCard(leftX, bottomY, worldW, worldH)
         aboutPrivacyBtn = SimRect(card.x + 24f, card.y + 84f, (card.w - 56f) * 0.5f, 48f)
         aboutRateBtn = SimRect(card.x + 32f + (card.w - 56f) * 0.5f, card.y + 84f, (card.w - 56f) * 0.5f, 48f)
         modalCloseBtn = SimRect(card.x + 24f, card.y + 22f, card.w - 48f, 48f)
+        modalCloseXBtn = PlatoonUiControls.modalCloseXRect(card)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX + worldW, bottomY + worldH, card, GameUiPalette.ACCENT_PRIMARY)
         val trustPillW = 348f
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, modalCloseXBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawCloseIcon(shapes, modalCloseXBtn.centerX, modalCloseXBtn.centerY, GameUiPalette.TEXT_PRIMARY, 0.86f)
         GameUiPrimitives.drawRoundedRectFilled(shapes, card.centerX - trustPillW * 0.5f, card.y + card.h - 196f, trustPillW, 30f, 15f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, aboutPrivacyBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, aboutRateBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
@@ -570,9 +609,16 @@ class PlatoonHudAndModals(
         batch.end()
     }
 
-    private fun drawSettingText(batch: SpriteBatch, rect: SimRect, text: String, enabled: Boolean) {
+    private fun drawSettingText(
+        batch: SpriteBatch,
+        rect: SimRect,
+        text: String,
+        enabled: Boolean,
+        shiftX: Float = 0f,
+        scale: Float = 0.48f,
+    ) {
         GameUiPrimitives.drawCenteredText(
-            batch, sprites.font, layout, text, rect.centerX, rect.centerY, 0.48f,
+            batch, sprites.font, layout, text, rect.centerX + shiftX, rect.centerY, scale,
             if (enabled) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
         )
     }

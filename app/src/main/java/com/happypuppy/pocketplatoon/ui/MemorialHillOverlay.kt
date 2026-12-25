@@ -87,6 +87,7 @@ class MemorialHillOverlay(
 
         GameUiPrimitives.drawButtonFilled(shapes, deployButton, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, menuButton, GameUiPalette.SURFACE_ELEVATED, 12f)
+        PlatoonUiIcons.drawHomeIcon(shapes, menuButton.centerX, menuButton.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.96f)
         shapes.end()
 
         // 3. Text Pass
@@ -143,11 +144,6 @@ class MemorialHillOverlay(
             batch, sprites.font, layout,
             "DEPLOY SQUAD",
             deployButton.centerX, deployButton.centerY, 0.68f, Color.valueOf("0B1020"),
-        )
-        GameUiPrimitives.drawCenteredText(
-            batch, sprites.font, layout,
-            "MENU",
-            menuButton.centerX, menuButton.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY,
         )
         batch.end()
     }

@@ -637,7 +637,7 @@ class PlatoonInputController(
                         onUiClick()
                         m.activeModal = ActiveModal.RESET_CONFIRM
                     }
-                    m.settingCloseBtn.contains(wx, wy) -> {
+                    m.settingCloseBtn.contains(wx, wy) || m.modalCloseXBtn.contains(wx, wy) -> {
                         onUiClick()
                         m.activeModal = ActiveModal.NONE
                         onSaveRequested()
@@ -655,7 +655,7 @@ class PlatoonInputController(
                     m.activeModal = ActiveModal.SETTINGS
                 }
             }
-            ActiveModal.HOW_TO_PLAY -> if (m.modalCloseBtn.contains(wx, wy)) {
+            ActiveModal.HOW_TO_PLAY -> if (m.modalCloseBtn.contains(wx, wy) || m.modalCloseXBtn.contains(wx, wy)) {
                 onUiClick()
                 m.activeModal = ActiveModal.NONE
             }
@@ -668,7 +668,7 @@ class PlatoonInputController(
                     onUiClick()
                     onRateApp()
                 }
-                m.modalCloseBtn.contains(wx, wy) -> {
+                m.modalCloseBtn.contains(wx, wy) || m.modalCloseXBtn.contains(wx, wy) -> {
                     onUiClick()
                     m.activeModal = ActiveModal.NONE
                 }
