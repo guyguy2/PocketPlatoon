@@ -4,10 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Tactical helmet dome + rim with transparent star cutout (evenOdd) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M31,56 C31,40 41,31 54,31 C67,31 77,40 77,56 Z M28,55 L80,55 L82,59 L26,59 Z M38,69 L54,75 L70,69 L70,73 L54,79 L38,73 Z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M54,38 L56.4,43.2 L62,43.8 L57.8,47.6 L58.9,53 L54,50.2 L49.1,53 L50.2,47.6 L46,43.8 L51.6,43.2 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M32,63 C32,45 41,36 54,36 C67,36 76,45 76,63 L79,67 C68,72 40,72 29,67 Z M54,43 L56.6,50.0 L64.0,50.3 L58.1,54.8 L60.1,62.0 L54,57.7 L47.9,62.0 L49.9,54.8 L44.0,50.3 L51.4,50.0 Z" />
 </vector>
