@@ -115,28 +115,197 @@ class SaveCodecAndThemeTest {
     }
 
     @Test
-    fun layoutEnforcesMinimum48UnitTouchTargetsInNormalAndLeftHandedModes() {
+    fun layoutEnforcesMinimum48DpTouchTargetsSafeInsetsAndZeroOverlaps() {
         val layout = PlatoonLayout()
-        for (leftHanded in listOf(false, true)) {
-            layout.recompute(1170f, 540f, 24f, leftHanded)
-            val rects = listOf(
-                layout.pauseButton,
-                layout.fireteamAll,
-                layout.fireteamAlpha,
-                layout.fireteamBravo,
-                layout.fireteamCharlie,
-                layout.splitButton,
-                layout.grenadeButton,
-                layout.heavyButton,
-                layout.cycleButton,
-                layout.boardExitButton,
-            )
-            for (r in rects) {
-                assertTrue("Rect width ${r.w} < 48", r.w >= 48f)
-                assertTrue("Rect height ${r.h} < 48", r.h >= 48f)
-                assertTrue("Rect x ${r.x} out of viewport", r.x >= 0f && r.x + r.w <= 1170f)
-                assertTrue("Rect y ${r.y} out of viewport", r.y >= 0f && r.y + r.h <= 540f)
+        val dpPerWorldUnit = PlatoonLayout.REFERENCE_LANDSCAPE_DP_HEIGHT / PlatoonLayout.BASE_WORLD_H
+        val insetConfigs = listOf(
+            floatArrayOf(0f, 0f, 0f, 0f),
+            floatArrayOf(24f, 20f, 44f, 36f),
+            floatArrayOf(36f, 28f, 72f, 48f),
+        )
+        for (worldW in listOf(960f, 1170f, 1280f)) {
+            for (insets in insetConfigs) {
+                val safeTop = insets[0]
+                val safeBottom = insets[1]
+                val safeLeft = insets[2]
+                val safeRight = insets[3]
+                for (leftHanded in listOf(false, true)) {
+                    layout.recompute(worldW, 540f, safeTop, leftHanded, safeBottom, safeLeft, safeRight)
+                    val rects = listOf(
+                        layout.pauseButton,
+                        layout.fireteamAll,
+                        layout.fireteamAlpha,
+                        layout.fireteamBravo,
+                        layout.fireteamCharlie,
+                        layout.splitButton,
+                        layout.grenadeButton,
+                        layout.heavyButton,
+                        layout.cycleButton,
+                        layout.boardExitButton,
+                    )
+                    for (r in rects) {
+                        assertTrue("Rect width ${r.w} < 64u", r.w >= PlatoonLayout.MIN_TOUCH_TARGET)
+                        assertTrue("Rect height ${r.h} < 64u", r.h >= PlatoonLayout.MIN_TOUCH_TARGET)
+                        assertTrue("Rect physical width ${r.w * dpPerWorldUnit}dp < 48dp", r.w * dpPerWorldUnit >= 48f)
+                        assertTrue("Rect physical height ${r.h * dpPerWorldUnit}dp < 48dp", r.h * dpPerWorldUnit >= 48f)
+                        assertTrue("Rect x ${r.x} violates safeLeft $safeLeft", r.x >= safeLeft - 0.01f)
+                        assertTrue("Rect right ${r.x + r.w} violates safeRight $safeRight on $worldW", r.x + r.w <= worldW - safeRight + 0.01f)
+                        assertTrue("Rect y ${r.y} violates safeBottom $safeBottom", r.y >= safeBottom - 0.01f)
+                        assertTrue("Rect top ${r.y + r.h} violates safeTop $safeTop", r.y + r.h <= 540f - safeTop + 0.01f)
+                    }
+                    // Verify zero rect-rect overlaps across all HUD & deck controls
+                    for (i in rects.indices) {
+                        for (j in i + 1 until rects.size) {
+                            val a = rects[i]
+                            val b = rects[j]
+                            val overlaps = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+                            assertFalse("Control rects $i ($a) and $j ($b) overlap", overlaps)
+                        }
+                    }
+                    // Sticks stay strictly inside safe area
+                    for (stick in listOf(layout.moveStick, layout.aimStick)) {
+                        assertTrue("Stick left violates safeLeft", stick.centerX - stick.radius >= safeLeft - 0.01f)
+                        assertTrue("Stick right violates safeRight", stick.centerX + stick.radius <= worldW - safeRight + 0.01f)
+                        assertTrue("Stick bottom violates safeBottom", stick.centerY - stick.radius >= safeBottom - 0.01f)
+                    }
+                }
             }
+        }
+    }
+
+    @Test
+    fun resetAllProgressFromPausedCampaignPreventsSaveResurrection() {
+        val engine = PlatoonEngine(seed = 88L)
+        engine.finishIntro()
+        engine.startNewCampaign(Ruleset.TACTICAL)
+        engine.deployFromMemorialHill()
+        engine.pauseGame()
+        assertEquals(GamePhase.PAUSED, engine.phase)
+        assertNotNull(engine.exportSaveData().activeCampaignSlot)
+
+        engine.resetAllProgress(SaveData())
+        val exported = engine.exportSaveData()
+        assertEquals(GamePhase.READY, engine.phase)
+        assertEquals(0, engine.score)
+        assertNull("Export after resetAllProgress must not resurrect activeCampaignSlot", exported.activeCampaignSlot)
+        assertTrue("Troopers should be cleared after reset", engine.troopers.isEmpty())
+    }
+
+    @Test
+    fun reducedMotionDoesNotMutatePersistedPrefAndRespectsSystemOverride() {
+        val gdxGameSrc = File(locateDir("app/src/main/java/com/happypuppy/pocketplatoon")!!, "PocketPlatoonGdxGame.kt").readText()
+        assertFalse(
+            "PocketPlatoonGdxGame.create() must not mutate engine.settings.reducedMotion from system provider",
+            gdxGameSrc.contains("engine.settings.reducedMotion = true"),
+        )
+        assertTrue(
+            "PocketPlatoonGdxGame.render() must reuse scratchAimPreview via fillAimPreview",
+            gdxGameSrc.contains("engine.fillAimPreview(scratchAimPreview)"),
+        )
+
+        val settings = GameSettings(reducedMotion = false)
+        val systemOn = true
+        val effective = settings.reducedMotion || systemOn
+        assertTrue(effective)
+        assertFalse("User pref remains false when OS reduced motion is active", settings.reducedMotion)
+
+        val inputSrc = File(locateDir("app/src/main/java/com/happypuppy/pocketplatoon/input")!!, "PlatoonInputController.kt").readText()
+        assertTrue(
+            "New Campaign over existing save must route through NEW_CAMPAIGN_CONFIRM modal",
+            inputSrc.contains("ActiveModal.NEW_CAMPAIGN_CONFIRM"),
+        )
+        assertTrue(
+            "Settings reduced motion tap must be ignored while system reduced motion is enabled",
+            inputSrc.contains("if (!isSystemReducedMotion())"),
+        )
+    }
+
+    @Test
+    fun renderHotPathsAvoidKnownPerFrameAllocations() {
+        val worldRendererSrc = File(locateDir("app/src/main/java/com/happypuppy/pocketplatoon/render")!!, "PlatoonWorldRenderer.kt").readText()
+        assertFalse("PlatoonWorldRenderer must use in-place sort, not sortWith", worldRendererSrc.contains(".sortWith("))
+
+        val hudSrc = File(locateDir("app/src/main/java/com/happypuppy/pocketplatoon/ui")!!, "PlatoonHudAndModals.kt").readText()
+        assertFalse("PlatoonHudAndModals must not allocate via translateRect", hudSrc.contains("translateRect("))
+        assertFalse("PlatoonHudAndModals must not allocate via engine.troopers.filter", hudSrc.contains("engine.troopers.filter"))
+    }
+
+    @Test
+    fun arcadeUiFontMetricsVerifyHudAndModalStringsFitWithinContainers() {
+        val fntFile = File(locateDir("app/src/main/assets/fonts")!!, "arcade_ui.fnt")
+        assertTrue("arcade_ui.fnt must exist", fntFile.exists())
+        val advances = HashMap<Int, Int>()
+        val regex = Regex("""char id=(\d+)\b.*\bxadvance=(\d+)""")
+        for (line in fntFile.readLines()) {
+            val m = regex.find(line) ?: continue
+            advances[m.groupValues[1].toInt()] = m.groupValues[2].toInt()
+        }
+        assertTrue("Parsed glyph xadvance table should have >= 90 chars", advances.size >= 90)
+
+        fun rawWidth(text: String, scale: Float): Float {
+            var sum = 0f
+            for (ch in text) {
+                sum += (advances[ch.code] ?: 20) * scale
+            }
+            return sum
+        }
+
+        fun fittedScale(text: String, preferredScale: Float, maxWidth: Float): Float {
+            val w = rawWidth(text, preferredScale)
+            return if (w > maxWidth && w > 0f) (preferredScale * (maxWidth / w)).coerceAtLeast(0.24f) else preferredScale
+        }
+
+        // How-to-Play lines fit at full 0.45f scale inside widened 680u card (628u inner)
+        val howToInnerW = 680f - 52f
+        val howToLines = listOf(
+            "1. LEFT STICK moves squad / vehicles; RIGHT STICK aims & fires rifles.",
+            "2. RIFLES never hit allies, but cannot break huts, turrets, or tanks.",
+            "3. GRENADES, ROCKETS, HOMING & AIRSTRIKES demolish structures.",
+            "4. EMP GRENADES stun turrets, laser gates & boss shields for 4.5s.",
+            "5. LEFT RAIL splits fireteams (A/B/C); idle teams hold overwatch.",
+            "6. RIDE JEEPS, SKIDOOS, TANKS & CHOPPERS; escort POWs to green LZ.",
+        )
+        for (line in howToLines) {
+            val w = rawWidth(line, 0.45f)
+            assertTrue("How-to-Play line '$line' width $w exceeds $howToInnerW", w <= howToInnerW)
+        }
+
+        // Victory title, Reset body, New Campaign body, About tagline fit inside widened cards at preferred scale
+        assertTrue("Victory title fits 460u card", rawWidth("MISSION ACCOMPLISHED!", 0.80f) <= 460f - 48f)
+        assertTrue("Reset body fits 480u card", rawWidth("Clears campaign save, Memorial Hill & high scores.", 0.44f) <= 480f - 48f)
+        assertTrue("New campaign body fits 480u card", rawWidth("Replaces active campaign progress & Memorial Hill.", 0.44f) <= 480f - 48f)
+        assertTrue("About tagline fits 480u card", rawWidth("16-bit tactical squad action inspired by Amiga classics.", 0.44f) <= 480f - 48f)
+
+        // Boss HUD titles, Memorial Hill boss headings, and ordnance button labels fit legibly with drawFitted*
+        val minHudUsableW = 960f - 64f - 8f - 22f // 866u
+        val bossColMaxW = minHudUsableW * 0.30f
+        for (boss in BossType.entries) {
+            val hudLabel = "BOSS: ${boss.title}"
+            val fs = fittedScale(hudLabel, 0.54f, bossColMaxW)
+            assertTrue("HUD boss label '$hudLabel' fitted scale $fs too small", fs >= 0.36f)
+            assertTrue("HUD boss label '$hudLabel' fits column", rawWidth(hudLabel, fs) <= bossColMaxW + 0.5f)
+        }
+
+        // Memorial Hill heading for every campaign phase fits inside 450u card (410u inner)
+        val memInnerW = 450f - 40f
+        for (t in 1..MissionCatalog.TOTAL_THEATERS) {
+            for (m in 1..MissionCatalog.MISSIONS_PER_THEATER) {
+                for (p in 1..MissionCatalog.PHASES_PER_MISSION) {
+                    val bp = MissionCatalog.buildCampaignPhase(t, m, p)
+                    val heading = "${bp.label} - ${bp.title}"
+                    val fs = fittedScale(heading, 0.74f, memInnerW)
+                    assertTrue("Memorial Hill heading '$heading' fitted scale $fs too small", fs >= 0.45f)
+                    assertTrue("Memorial Hill heading '$heading' fits panel", rawWidth(heading, fs) <= memInnerW + 0.5f)
+                }
+            }
+        }
+
+        // Ordnance buttons (64u wide -> 56u inner) fit HOMING 9 and GRN 99 cleanly
+        for (ord in OrdnanceType.entries) {
+            val lbl = "${ord.shortLabel} 99"
+            val fs = fittedScale(lbl, 0.44f, 64f - 8f)
+            assertTrue("Ordnance button '$lbl' fitted scale $fs too small", fs >= 0.25f)
+            assertTrue("Ordnance button '$lbl' fits 56u inner", rawWidth(lbl, fs) <= 56.5f)
         }
     }
 

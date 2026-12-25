@@ -49,6 +49,7 @@ class TileAndBackdropRenderer {
         viewH: Float,
         elapsed: Float,
         scorches: List<ScorchMark>,
+        reducedMotion: Boolean = false,
     ) {
         val minCol = floor((camX - viewW * 0.55f) / tileMap.tileSize).toInt().coerceIn(0, tileMap.cols - 1)
         val maxCol = floor((camX + viewW * 0.55f) / tileMap.tileSize).toInt().coerceIn(0, tileMap.cols - 1)
@@ -97,14 +98,14 @@ class TileAndBackdropRenderer {
                         shapes.rect(x, y, ts, ts)
                     }
                     TileType.SHALLOW_WATER -> {
-                        val ripple = 0.04f * sin(elapsed * 3.5f + col * 0.8f)
+                        val ripple = if (reducedMotion) 0f else 0.04f * sin(elapsed * 3.5f + col * 0.8f)
                         shapes.setColor(0.14f, 0.48f + ripple, 0.62f, 0.82f)
                         shapes.rect(x, y, ts, ts)
                         shapes.setColor(0.65f, 0.90f, 0.98f, 0.35f)
                         shapes.rect(x + 4f, y + ts * 0.6f, ts - 10f, 2f)
                     }
                     TileType.DEEP_WATER -> {
-                        val wave = 0.03f * sin(elapsed * 2.8f + row * 0.7f)
+                        val wave = if (reducedMotion) 0f else 0.03f * sin(elapsed * 2.8f + row * 0.7f)
                         shapes.setColor(0.05f, 0.22f + wave, 0.44f, 0.94f)
                         shapes.rect(x, y, ts, ts)
                         shapes.setColor(0.20f, 0.65f, 0.85f, 0.30f)
@@ -112,7 +113,7 @@ class TileAndBackdropRenderer {
                         shapes.rect(x + 8f, y + ts * 0.72f, ts - 14f, 2f)
                     }
                     TileType.QUICKSAND -> {
-                        val pulse = 0.5f + 0.5f * sin(elapsed * 4.2f + col)
+                        val pulse = if (reducedMotion) 0.5f else 0.5f + 0.5f * sin(elapsed * 4.2f + col)
                         shapes.setColor(0.62f, 0.48f, 0.24f, 0.92f)
                         shapes.rect(x, y, ts, ts)
                         shapes.setColor(0.40f, 0.28f, 0.12f, 0.65f)
@@ -167,7 +168,7 @@ class TileAndBackdropRenderer {
                     TileType.LASER_GATE -> {
                         shapes.setColor(0.22f, 0.05f, 0.08f, 0.9f)
                         shapes.rect(x, y, ts, ts)
-                        val beamAlpha = 0.65f + 0.3f * sin(elapsed * 10f)
+                        val beamAlpha = if (reducedMotion) 0.85f else 0.65f + 0.3f * sin(elapsed * 10f)
                         shapes.setColor(0.98f, 0.44f, 0.52f, beamAlpha)
                         shapes.rect(x + 2f, y + ts * 0.42f, ts - 4f, 5f)
                         shapes.rect(x + 2f, y + ts * 0.72f, ts - 4f, 3f)
@@ -186,8 +187,9 @@ class TileAndBackdropRenderer {
             }
         }
 
-        // Persistent scorch craters
-        for (sc in scorches) {
+        // Persistent scorch craters (indexed loop for zero per-frame allocations)
+        for (i in 0 until scorches.size) {
+            val sc = scorches[i]
             shapes.setColor(0.05f, 0.04f, 0.04f, 0.48f)
             shapes.circle(sc.x, sc.y, sc.radius, 14)
         }

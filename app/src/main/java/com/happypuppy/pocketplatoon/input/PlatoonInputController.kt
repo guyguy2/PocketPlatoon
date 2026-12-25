@@ -29,6 +29,7 @@ class PlatoonInputController(
     private val onRateApp: () -> Unit,
     private val onUiClick: () -> Unit,
     private val onSystemBackOnMenu: () -> Unit,
+    private val isSystemReducedMotion: () -> Boolean = { false },
 ) : InputAdapter() {
 
     private val scratchVec = Vector2()
@@ -240,8 +241,7 @@ class PlatoonInputController(
             engine.cycleOrdnance()
             return true
         }
-        val (canBoard, _) = engine.canBoardOrExitVehicle()
-        if (canBoard && lay.boardExitButton.contains(lx, ly)) {
+        if (engine.canBoardVehicleState() != 0 && lay.boardExitButton.contains(lx, ly)) {
             engine.toggleBoardOrExitVehicle()
             return true
         }
@@ -504,8 +504,12 @@ class PlatoonInputController(
             }
             m.titleNewCampaignBtn.contains(wx, wy) -> {
                 onUiClick()
-                engine.startNewCampaign(engine.settings.preferredRuleset)
-                onSaveRequested()
+                if (engine.saveData.activeCampaignSlot != null) {
+                    m.activeModal = ActiveModal.NEW_CAMPAIGN_CONFIRM
+                } else {
+                    engine.startNewCampaign(engine.settings.preferredRuleset)
+                    onSaveRequested()
+                }
             }
             m.titleArcadeBtn.contains(wx, wy) -> {
                 onUiClick()
@@ -625,9 +629,11 @@ class PlatoonInputController(
                         onSaveRequested()
                     }
                     m.settingReducedMotionBtn.contains(wx, wy) -> {
-                        st.reducedMotion = !st.reducedMotion
-                        onUiClick()
-                        onSaveRequested()
+                        if (!isSystemReducedMotion()) {
+                            st.reducedMotion = !st.reducedMotion
+                            onUiClick()
+                            onSaveRequested()
+                        }
                     }
                     m.settingAboutBtn.contains(wx, wy) -> {
                         onUiClick()
@@ -652,7 +658,19 @@ class PlatoonInputController(
                 m.resetConfirmYesBtn.contains(wx, wy) -> {
                     onUiClick()
                     onResetProgressRequested()
-                    m.activeModal = ActiveModal.SETTINGS
+                    m.activeModal = ActiveModal.NONE
+                }
+            }
+            ActiveModal.NEW_CAMPAIGN_CONFIRM -> when {
+                m.newCampaignConfirmCancelBtn.contains(wx, wy) -> {
+                    onUiClick()
+                    m.activeModal = ActiveModal.NONE
+                }
+                m.newCampaignConfirmYesBtn.contains(wx, wy) -> {
+                    onUiClick()
+                    m.activeModal = ActiveModal.NONE
+                    engine.startNewCampaign(engine.settings.preferredRuleset)
+                    onSaveRequested()
                 }
             }
             ActiveModal.HOW_TO_PLAY -> if (m.modalCloseBtn.contains(wx, wy) || m.modalCloseXBtn.contains(wx, wy)) {

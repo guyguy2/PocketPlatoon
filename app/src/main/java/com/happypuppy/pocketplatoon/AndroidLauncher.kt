@@ -20,6 +20,9 @@ class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
 
+    @Volatile
+    private var cachedSystemReducedMotion: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         val splashStartMs = SystemClock.uptimeMillis()
@@ -28,6 +31,7 @@ class AndroidLauncher : AndroidApplication() {
         }
         super.onCreate(savedInstanceState)
         configureEdgeToEdgeSystemBars()
+        cachedSystemReducedMotion = readSystemReducedMotion()
         val config = AndroidApplicationConfiguration().apply {
             useAccelerometer = false
             useCompass = false
@@ -43,6 +47,11 @@ class AndroidLauncher : AndroidApplication() {
             ),
             config,
         )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cachedSystemReducedMotion = readSystemReducedMotion()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -95,7 +104,8 @@ class AndroidLauncher : AndroidApplication() {
 
     private fun openPrivacyPolicy() {
         runOnUiThread {
-            openBrowserUrl("https://guyguy2.github.io/pocket-platoon/privacy.html")
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            openBrowserUrl("https://guyguy2.github.io/PocketPlatoon/privacy.html")
         }
     }
 
@@ -127,8 +137,8 @@ class AndroidLauncher : AndroidApplication() {
         return AppBuildInfo(
             versionName = vName,
             versionCode = vCode,
-            systemReducedMotion = readSystemReducedMotion(),
-            systemReducedMotionProvider = ::readSystemReducedMotion,
+            systemReducedMotion = cachedSystemReducedMotion,
+            systemReducedMotionProvider = { cachedSystemReducedMotion },
         )
     }
 

@@ -93,10 +93,55 @@ class PlatoonEngine(seed: Long = 0x1993_2011L) {
     private var checkpointSpawnY: Float = 0f
     private var hasCapturedCheckpoint: Boolean = false
     private var arcadeWaveClearTimer: Float = 0f
+    private val scratchCentroid = FloatArray(2)
 
     fun loadSaveData(data: SaveData) {
         saveData = data
         settings = data.settings.copy()
+    }
+
+    fun resetAllProgress(fresh: SaveData) {
+        loadSaveData(fresh)
+        roster.resetForNewCampaign()
+        troopers.clear()
+        enemies.clear()
+        structures.clear()
+        vehicles.clear()
+        hostages.clear()
+        civilians.clear()
+        barrels.clear()
+        pickups.clear()
+        checkpoints.clear()
+        projectiles.clear()
+        telegraphs.clear()
+        explosions.clear()
+        scorches.clear()
+        floatingTexts.clear()
+        phaseFallen.clear()
+        pendingEvents.clear()
+        boss = null
+        score = 0
+        phaseScore = 0
+        blitzCombo = 1
+        blitzComboTimer = 0f
+        lastDebrief = null
+        newHighScoreAchieved = false
+        isSquadSplit = false
+        activeFireteam = FireteamId.ALL
+        trauma = 0f
+        hasCapturedCheckpoint = false
+        civilianPenaltyInPhase = false
+        arcadeWaveClearTimer = 0f
+        inventory = OrdnanceInventory()
+        selectedOrdnance = OrdnanceType.GRENADE
+        input.moveX = 0f
+        input.moveY = 0f
+        input.aimX = 0f
+        input.aimY = 0f
+        input.firingRifle = false
+        input.tapMoveTargetX = null
+        input.tapMoveTargetY = null
+        phase = GamePhase.READY
     }
 
     fun exportSaveData(): SaveData {
@@ -839,39 +884,56 @@ class PlatoonEngine(seed: Long = 0x1993_2011L) {
         return squadSystem.toggleBoardOrExit(troopers, vehicles, activeFireteam, tileMap, pendingEvents)
     }
 
-    fun canBoardOrExitVehicle(): Pair<Boolean, Boolean> {
-        val controlled = squadSystem.getControlledTroopers(troopers, activeFireteam)
-        val mounted = controlled.any { it.vehicleId != null }
-        if (mounted) return true to true
-        val near = squadSystem.findNearestBoardableVehicle(troopers, vehicles, activeFireteam) != null
-        return near to false
+    fun canBoardVehicleState(): Int =
+        squadSystem.canBoardVehicleState(troopers, vehicles, activeFireteam)
+
+    fun canBoardOrExitVehicle(): Pair<Boolean, Boolean> = when (canBoardVehicleState()) {
+        2 -> true to true
+        1 -> true to false
+        else -> false to false
     }
 
-    fun computeAimPreview(forOrdnance: OrdnanceType = selectedOrdnance): AimPreview {
-        if (phase != GamePhase.PLAYING) return AimPreview(active = false)
-        val controlled = squadSystem.getControlledTroopers(troopers, activeFireteam)
-        val lead = controlled.firstOrNull() ?: return AimPreview(active = false)
-        val hasAim = (input.aimX * input.aimX + input.aimY * input.aimY) > 0.04f
-        if (!hasAim) return AimPreview(active = false)
-        val (ox, oy) = squadSystem.getControlledCentroid(troopers, vehicles, activeFireteam)
+    fun fillAimPreview(out: AimPreview, forOrdnance: OrdnanceType = selectedOrdnance): AimPreview {
+        if (phase != GamePhase.PLAYING) {
+            out.active = false
+            return out
+        }
+        val lead = squadSystem.findLeadControlledTrooper(troopers, activeFireteam)
+        if (lead == null) {
+            out.active = false
+            return out
+        }
+        val aimMagSq = input.aimX * input.aimX + input.aimY * input.aimY
+        if (aimMagSq <= 0.04f) {
+            out.active = false
+            return out
+        }
+        squadSystem.fillControlledCentroid(troopers, vehicles, activeFireteam, scratchCentroid)
         val aimAngle = kotlin.math.atan2(input.aimY, input.aimX)
-        val mag = kotlin.math.sqrt(input.aimX * input.aimX + input.aimY * input.aimY).coerceIn(0.45f, 1.0f)
-        return combatSystem.computeAimPreview(forOrdnance, ox, oy, aimAngle, mag, lead.rank, troopers)
+        val mag = kotlin.math.sqrt(aimMagSq).coerceIn(0.45f, 1.0f)
+        return combatSystem.fillAimPreview(
+            out = out,
+            ordnance = forOrdnance,
+            originX = scratchCentroid[0],
+            originY = scratchCentroid[1],
+            aimAngleRad = aimAngle,
+            aimDistRatio = mag,
+            leadRank = lead.rank,
+            troopers = troopers,
+        )
     }
+
+    fun computeAimPreview(forOrdnance: OrdnanceType = selectedOrdnance): AimPreview =
+        fillAimPreview(AimPreview(), forOrdnance)
 
     fun getControlledCentroid(): Pair<Float, Float> =
         squadSystem.getControlledCentroid(troopers, vehicles, activeFireteam)
 
-    fun isPlayerInChopper(): Boolean {
-        val controlled = squadSystem.getControlledTroopers(troopers, activeFireteam)
-        val vId = controlled.firstOrNull { it.vehicleId != null }?.vehicleId ?: return false
-        return vehicles.firstOrNull { it.id == vId && !it.destroyed }?.type == VehicleType.CHOPPER
-    }
+    fun isPlayerInChopper(): Boolean =
+        squadSystem.controlledVehicleType(troopers, vehicles, activeFireteam) == VehicleType.CHOPPER
 
     fun isPlayerInGroundVehicle(): Boolean {
-        val controlled = squadSystem.getControlledTroopers(troopers, activeFireteam)
-        val vId = controlled.firstOrNull { it.vehicleId != null }?.vehicleId ?: return false
-        val vType = vehicles.firstOrNull { it.id == vId && !it.destroyed }?.type ?: return false
+        val vType = squadSystem.controlledVehicleType(troopers, vehicles, activeFireteam) ?: return false
         return vType != VehicleType.CHOPPER
     }
 

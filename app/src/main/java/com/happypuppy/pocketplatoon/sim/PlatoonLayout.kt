@@ -25,7 +25,8 @@ data class StickZone(
 
 /**
  * Pure-Kotlin layout calculator for 960x540 Y-up virtual coordinates under ExtendViewport.
- * All interactive buttons enforce >= 48 u touch targets and safe bezel margins.
+ * All interactive buttons enforce >= 64 u touch targets (>= 48 dp on 411 dp landscape height)
+ * and respect all four display cutout / gesture safe-area insets.
  */
 class PlatoonLayout {
     var worldW: Float = BASE_WORLD_W
@@ -33,6 +34,12 @@ class PlatoonLayout {
     var worldH: Float = BASE_WORLD_H
         private set
     var safeTopInset: Float = 0f
+        private set
+    var safeBottomInset: Float = 0f
+        private set
+    var safeLeftInset: Float = 0f
+        private set
+    var safeRightInset: Float = 0f
         private set
     var leftHanded: Boolean = false
         private set
@@ -71,54 +78,92 @@ class PlatoonLayout {
         recompute(BASE_WORLD_W, BASE_WORLD_H, 0f, false)
     }
 
-    fun recompute(worldW: Float, worldH: Float, safeTopInset: Float, leftHanded: Boolean) {
+    fun recompute(
+        worldW: Float,
+        worldH: Float,
+        safeTopInset: Float,
+        leftHanded: Boolean,
+        safeBottomInset: Float = 0f,
+        safeLeftInset: Float = 0f,
+        safeRightInset: Float = 0f,
+    ) {
         this.worldW = worldW
         this.worldH = worldH
-        this.safeTopInset = safeTopInset.coerceIn(0f, 36f)
+        this.safeTopInset = safeTopInset.coerceIn(0f, MAX_SAFE_INSET)
+        this.safeBottomInset = safeBottomInset.coerceIn(0f, MAX_SAFE_INSET)
+        this.safeLeftInset = safeLeftInset.coerceIn(0f, MAX_SIDE_INSET)
+        this.safeRightInset = safeRightInset.coerceIn(0f, MAX_SIDE_INSET)
         this.leftHanded = leftHanded
 
-        val hudY = worldH - this.safeTopInset - HUD_HEIGHT
+        val safeL = this.safeLeftInset
+        val safeR = this.safeRightInset
+        val safeT = this.safeTopInset
+        val safeB = this.safeBottomInset
+
+        val hudY = worldH - safeT - HUD_HEIGHT
         hudBar = SimRect(0f, hudY, worldW, HUD_HEIGHT)
-        pauseButton = SimRect(worldW - 60f, hudY + 3f, 52f, 48f)
+        pauseButton = SimRect(
+            x = worldW - safeR - MIN_TOUCH_TARGET - EDGE_GAP,
+            y = hudY,
+            w = MIN_TOUCH_TARGET,
+            h = MIN_TOUCH_TARGET,
+        )
 
-        val railX = if (leftHanded) worldW - 68f else 12f
-        val topRailY = (hudY - 60f).coerceAtLeast(220f)
-        fireteamAll = SimRect(railX, topRailY, 56f, 48f)
-        fireteamAlpha = SimRect(railX, topRailY - 56f, 56f, 48f)
-        fireteamBravo = SimRect(railX, topRailY - 112f, 56f, 48f)
-        fireteamCharlie = SimRect(railX, topRailY - 168f, 56f, 48f)
-        splitButton = SimRect(railX, topRailY - 224f, 56f, 48f)
+        // Two-column tactical fireteam deck (>= 64 u targets, fits cleanly above stick with all safe insets)
+        val btn = MIN_TOUCH_TARGET
+        val gap = BUTTON_GAP
+        val railCol0X = if (leftHanded) worldW - safeR - EDGE_GAP - btn * 2f - gap else safeL + EDGE_GAP
+        val railCol1X = railCol0X + btn + gap
+        val stickY = safeB + STICK_EDGE_MARGIN + STICK_RADIUS
+        val stickTopHit = stickY + STICK_RADIUS + 18f
+        val railTopY = (hudY - gap - btn).coerceAtLeast(stickTopHit + (btn + gap) * 2f)
 
-        val stickY = SAFE_MARGIN + STICK_RADIUS + 4f
-        val leftStickX = SAFE_MARGIN + STICK_RADIUS + 14f
-        val rightStickX = worldW - SAFE_MARGIN - STICK_RADIUS - 14f
+        fireteamAll = SimRect(railCol0X, railTopY, btn, btn)
+        splitButton = SimRect(railCol1X, railTopY, btn, btn)
+        fireteamAlpha = SimRect(railCol0X, railTopY - (btn + gap), btn, btn)
+        fireteamBravo = SimRect(railCol1X, railTopY - (btn + gap), btn, btn)
+        fireteamCharlie = SimRect(railCol0X, railTopY - (btn + gap) * 2f, btn, btn)
+
+        val leftStickX = safeL + STICK_EDGE_MARGIN + STICK_RADIUS
+        val rightStickX = worldW - safeR - STICK_EDGE_MARGIN - STICK_RADIUS
+        val deckBottomY = safeB + EDGE_GAP
 
         if (leftHanded) {
             aimStick = StickZone(leftStickX, stickY, STICK_RADIUS, 0.12f)
             moveStick = StickZone(rightStickX, stickY, STICK_RADIUS, 0.12f)
-            grenadeButton = SimRect(leftStickX + STICK_RADIUS + 18f, SAFE_MARGIN + 6f, 56f, 56f)
-            heavyButton = SimRect(leftStickX + STICK_RADIUS + 82f, SAFE_MARGIN + 6f, 56f, 56f)
-            cycleButton = SimRect(leftStickX + STICK_RADIUS + 82f, SAFE_MARGIN + 70f, 56f, 48f)
-            boardExitButton = SimRect(leftStickX + STICK_RADIUS + 18f, SAFE_MARGIN + 70f, 56f, 56f)
+            val deckX0 = leftStickX + STICK_RADIUS + 20f
+            val deckX1 = deckX0 + btn + gap
+            grenadeButton = SimRect(deckX0, deckBottomY, btn, btn)
+            heavyButton = SimRect(deckX1, deckBottomY, btn, btn)
+            boardExitButton = SimRect(deckX0, deckBottomY + btn + gap, btn, btn)
+            cycleButton = SimRect(deckX1, deckBottomY + btn + gap, btn, btn)
         } else {
             moveStick = StickZone(leftStickX, stickY, STICK_RADIUS, 0.12f)
             aimStick = StickZone(rightStickX, stickY, STICK_RADIUS, 0.12f)
-            grenadeButton = SimRect(rightStickX - STICK_RADIUS - 74f, SAFE_MARGIN + 6f, 56f, 56f)
-            heavyButton = SimRect(rightStickX - STICK_RADIUS - 138f, SAFE_MARGIN + 6f, 56f, 56f)
-            cycleButton = SimRect(rightStickX - STICK_RADIUS - 138f, SAFE_MARGIN + 70f, 56f, 48f)
-            boardExitButton = SimRect(rightStickX - STICK_RADIUS - 74f, SAFE_MARGIN + 70f, 56f, 56f)
+            val deckX1 = rightStickX - STICK_RADIUS - 20f - btn
+            val deckX0 = deckX1 - btn - gap
+            heavyButton = SimRect(deckX0, deckBottomY, btn, btn)
+            grenadeButton = SimRect(deckX1, deckBottomY, btn, btn)
+            cycleButton = SimRect(deckX0, deckBottomY + btn + gap, btn, btn)
+            boardExitButton = SimRect(deckX1, deckBottomY + btn + gap, btn, btn)
         }
     }
 
-    fun gameplayAreaBottom(): Float = 0f
+    fun gameplayAreaBottom(): Float = safeBottomInset
     fun gameplayAreaTop(): Float = hudBar.y
 
     companion object {
         const val BASE_WORLD_W = 960f
         const val BASE_WORLD_H = 540f
-        const val HUD_HEIGHT = 54f
-        const val STICK_RADIUS = 58f
+        const val HUD_HEIGHT = 64f
+        const val STICK_RADIUS = 56f
         const val SAFE_MARGIN = 18f
-        const val MIN_TOUCH_TARGET = 48f
+        const val STICK_EDGE_MARGIN = 18f
+        const val EDGE_GAP = 8f
+        const val BUTTON_GAP = 8f
+        const val MAX_SAFE_INSET = 48f
+        const val MAX_SIDE_INSET = 96f
+        const val MIN_TOUCH_TARGET = 64f
+        const val REFERENCE_LANDSCAPE_DP_HEIGHT = 411f
     }
 }

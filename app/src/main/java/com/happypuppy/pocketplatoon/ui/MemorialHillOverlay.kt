@@ -30,59 +30,80 @@ class MemorialHillOverlay(
         worldBottom: Float,
         worldW: Float,
         worldH: Float,
+        reducedMotion: Boolean = engine.settings.reducedMotion,
     ) {
         val bp = engine.currentBlueprint
-        val cx = worldLeft + worldW * 0.5f
+        val lay = engine.layout
+        val safeL = lay.safeLeftInset
+        val safeR = lay.safeRightInset
+        val safeT = lay.safeTopInset
+        val safeB = lay.safeBottomInset
+        val safeW = (worldW - safeL - safeR).coerceAtLeast(360f)
+        val safeH = (worldH - safeT - safeB).coerceAtLeast(360f)
 
         // 1. Cover-aspect Memorial Hill backdrop + fallen grave markers + marching replacements
         batch.begin()
         backdropRenderer.drawCoverBackdrop(batch, sprites.bgMemorialHill, worldLeft, worldBottom, worldW, worldH, 0.90f)
 
         val fallen = engine.roster.fallenLedger
-        val visibleMarkers = fallen.takeLast(18)
-        for (i in visibleMarkers.indices) {
+        val visibleStart = (fallen.size - 18).coerceAtLeast(0)
+        val visibleCount = fallen.size - visibleStart
+        for (i in 0 until visibleCount) {
             val col = i % 6
             val row = i / 6
-            val mx = worldLeft + 90f + col * 68f + (row % 2) * 20f
-            val my = worldBottom + 250f - row * 42f
+            val mx = worldLeft + safeL + 72f + col * 64f + (row % 2) * 20f
+            val my = worldBottom + safeB + 236f - row * 42f
             batch.draw(sprites.propMemorialMarker, mx - 14f, my - 14f, 28f, 28f)
         }
 
         // Marching replacements along lower footpath
         val upcoming = engine.roster.peekUpcomingQueue(4)
-        for (i in upcoming.indices) {
-            val bob = if (engine.settings.reducedMotion) 0f else sin(engine.elapsedTime * 7f + i) * 2.5f
-            val rx = worldLeft + 80f + i * 52f
-            val ry = worldBottom + 96f + i * 16f + bob
-            val spr = if (((engine.elapsedTime * 6f).toInt() + i) % 2 == 0) sprites.trooperAllyRun else sprites.trooperAllyIdle
+        for (i in 0 until upcoming.size) {
+            val bob = if (reducedMotion) 0f else sin(engine.elapsedTime * 7f + i) * 2.5f
+            val rx = worldLeft + safeL + 72f + i * 52f
+            val ry = worldBottom + safeB + 86f + i * 16f + bob
+            val spr = if (!reducedMotion && ((engine.elapsedTime * 6f).toInt() + i) % 2 == 0) {
+                sprites.trooperAllyRun
+            } else {
+                sprites.trooperAllyIdle
+            }
             batch.draw(spr, rx - 16f, ry - 16f, 32f, 32f)
         }
         batch.end()
 
-        // 2. Option A Mission Briefing & Roster Card on right half
-        val panelW = 430f.coerceAtMost(worldW * 0.52f)
-        val panelH = 440f.coerceAtMost(worldH - 48f)
-        val panelX = worldLeft + worldW - panelW - 24f
-        val panelY = worldBottom + (worldH - panelH) * 0.5f
+        // 2. Option A Mission Briefing & Roster Card on right half (inset-safe, >= 64 u controls)
+        val panelW = 450f.coerceAtMost(safeW * 0.54f)
+        val panelH = 446f.coerceAtMost(safeH - 24f)
+        val panelX = worldLeft + worldW - safeR - panelW - 16f
+        val panelY = worldBottom + safeB + (safeH - panelH) * 0.5f
 
-        deployButton = SimRect(panelX + 20f, panelY + 18f, panelW - 148f, 52f)
-        menuButton = SimRect(panelX + panelW - 116f, panelY + 18f, 96f, 52f)
+        val btnH = PlatoonUiControls.MIN_TOUCH_TARGET
+        deployButton = SimRect(panelX + 20f, panelY + 16f, panelW - 148f, btnH)
+        menuButton = SimRect(panelX + panelW - 116f, panelY + 16f, 96f, btnH)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawRoundedRectFilled(shapes, panelX - 2f, panelY - 2f, panelW + 4f, panelH + 4f, 18f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawRoundedRectFilled(shapes, panelX, panelY, panelW, panelH, 16f, GameUiPalette.SURFACE_CARD)
 
-        // Fallen banner pill on left hillside
-        val hillCard = SimRect(worldLeft + 24f, worldBottom + worldH - 96f, 320f, 68f)
+        // Fallen banner pill on left hillside (inset-safe)
+        val hillCardW = 320f.coerceAtMost((panelX - (worldLeft + safeL + 28f)).coerceAtLeast(220f))
+        val hillCard = SimRect(worldLeft + safeL + 16f, worldBottom + worldH - safeT - 84f, hillCardW, 68f)
         GameUiPrimitives.drawRoundedRectFilled(shapes, hillCard.x, hillCard.y, hillCard.w, hillCard.h, 12f, GameUiPalette.SURFACE_HUD)
 
-        // Roster rows
-        val squad = engine.troopers.filter { it.alive }.take(6)
+        // Roster rows (indexed loop, up to 6 alive troopers)
+        val troopers = engine.troopers
+        var shown = 0
         val rowStartY = panelY + panelH - 134f
-        for (i in squad.indices) {
-            val ry = rowStartY - i * 38f
-            GameUiPrimitives.drawRoundedRectFilled(shapes, panelX + 18f, ry - 16f, panelW - 36f, 32f, 8f, GameUiPalette.SURFACE_ELEVATED)
+        val rowStep = 36f
+        for (i in 0 until troopers.size) {
+            if (!troopers[i].alive) continue
+            val ry = rowStartY - shown * rowStep
+            if (ry - 16f >= deployButton.y + deployButton.h + 8f) {
+                GameUiPrimitives.drawRoundedRectFilled(shapes, panelX + 18f, ry - 15f, panelW - 36f, 30f, 8f, GameUiPalette.SURFACE_ELEVATED)
+            }
+            shown++
+            if (shown >= 6) break
         }
 
         GameUiPrimitives.drawButtonFilled(shapes, deployButton, GameUiPalette.ACCENT_PRIMARY, 12f)
@@ -90,33 +111,34 @@ class MemorialHillOverlay(
         PlatoonUiIcons.drawHomeIcon(shapes, menuButton.centerX, menuButton.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.96f)
         shapes.end()
 
-        // 3. Text Pass
+        // 3. Text Pass (fitted inside panel bounds to prevent overflow)
+        val panelInnerW = panelW - 40f
         batch.begin()
-        GameUiPrimitives.drawLeftText(
+        GameUiPrimitives.drawFittedLeftText(
             batch, sprites.font, layout,
             "MEMORIAL HILL",
-            hillCard.x + 14f, hillCard.y + 48f, 0.72f, GameUiPalette.ACCENT_WARN,
+            hillCard.x + 14f, hillCard.y + 48f, hillCard.w - 28f, 0.72f, GameUiPalette.ACCENT_WARN,
         )
-        GameUiPrimitives.drawLeftText(
+        GameUiPrimitives.drawFittedLeftText(
             batch, sprites.font, layout,
             "FALLEN: ${fallen.size}   RESERVES: ${engine.roster.remainingRecruits()}",
-            hillCard.x + 14f, hillCard.y + 22f, 0.56f, GameUiPalette.TEXT_PRIMARY,
+            hillCard.x + 14f, hillCard.y + 22f, hillCard.w - 28f, 0.56f, GameUiPalette.TEXT_PRIMARY,
         )
 
-        GameUiPrimitives.drawLeftText(
+        GameUiPrimitives.drawFittedLeftText(
             batch, sprites.font, layout,
             "${bp.label} - ${bp.title}",
-            panelX + 20f, panelY + panelH - 28f, 0.74f, GameUiPalette.ACCENT_PRIMARY,
+            panelX + 20f, panelY + panelH - 28f, panelInnerW, 0.74f, GameUiPalette.ACCENT_PRIMARY,
         )
-        GameUiPrimitives.drawLeftText(
+        GameUiPrimitives.drawFittedLeftText(
             batch, sprites.font, layout,
             "${bp.biome.label}  [${engine.activeRuleset.label}]",
-            panelX + 20f, panelY + panelH - 54f, 0.54f, GameUiPalette.ACCENT_WARN,
+            panelX + 20f, panelY + panelH - 54f, panelInnerW, 0.54f, GameUiPalette.ACCENT_WARN,
         )
-        GameUiPrimitives.drawLeftText(
+        GameUiPrimitives.drawFittedLeftText(
             batch, sprites.font, layout,
-            trimToWidth(bp.briefing, 44),
-            panelX + 20f, panelY + panelH - 78f, 0.44f, GameUiPalette.TEXT_SECONDARY,
+            bp.briefing,
+            panelX + 20f, panelY + panelH - 78f, panelInnerW, 0.44f, GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, sprites.font, layout,
@@ -124,30 +146,33 @@ class MemorialHillOverlay(
             panelX + 20f, panelY + panelH - 104f, 0.52f, GameUiPalette.TEXT_SECONDARY,
         )
 
-        for (i in squad.indices) {
-            val t = squad[i]
+        shown = 0
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
+            if (!t.alive) continue
             val spec = RankTable.specFor(t.rank)
-            val ry = rowStartY - i * 38f
-            GameUiPrimitives.drawLeftText(
-                batch, sprites.font, layout,
-                "${spec.abbrev} ${t.name}",
-                panelX + 28f, ry, 0.58f, GameUiPalette.TEXT_PRIMARY,
-            )
-            GameUiPrimitives.drawRightText(
-                batch, sprites.font, layout,
-                "RNG ${spec.effectiveRange.toInt()}  SPR ${spec.spreadHalfAngleDeg}d",
-                panelX + panelW - 28f, ry, 0.48f, GameUiPalette.ACCENT_SUCCESS,
-            )
+            val ry = rowStartY - shown * rowStep
+            if (ry - 16f >= deployButton.y + deployButton.h + 8f) {
+                GameUiPrimitives.drawFittedLeftText(
+                    batch, sprites.font, layout,
+                    "${spec.abbrev} ${t.name}",
+                    panelX + 28f, ry, panelW * 0.45f, 0.56f, GameUiPalette.TEXT_PRIMARY,
+                )
+                GameUiPrimitives.drawFittedRightText(
+                    batch, sprites.font, layout,
+                    "RNG ${spec.effectiveRange.toInt()}  SPR ${spec.spreadHalfAngleDeg}d",
+                    panelX + panelW - 28f, ry, panelW * 0.45f, 0.46f, GameUiPalette.ACCENT_SUCCESS,
+                )
+            }
+            shown++
+            if (shown >= 6) break
         }
 
-        GameUiPrimitives.drawCenteredText(
+        GameUiPrimitives.drawFittedCenteredText(
             batch, sprites.font, layout,
             "DEPLOY SQUAD",
-            deployButton.centerX, deployButton.centerY, 0.68f, Color.valueOf("0B1020"),
+            deployButton.centerX, deployButton.centerY, deployButton.w - 16f, 0.68f, Color.valueOf("0B1020"),
         )
         batch.end()
     }
-
-    private fun trimToWidth(s: String, maxChars: Int): String =
-        if (s.length <= maxChars) s else s.substring(0, maxChars - 3) + "..."
 }

@@ -335,4 +335,136 @@ class SquadSplitAndVehicleTest {
         val jeep = Vehicle(20, VehicleType.JEEP, x = 220f, y = 64f) // > 42 u
         assertFalse(sys.toggleBoardOrExit(listOf(trooper), listOf(jeep), FireteamId.ALL, map, mutableListOf()))
     }
+
+    @Test
+    fun destroyedChopperOverWallOrQuicksandEjectsTacticalTrooperToSafeTileAndMovesFreely() {
+        val sys = SquadAndVehicleSystem()
+        val combat = CombatAndOrdnanceSystem()
+
+        for (hazard in listOf(TileType.WALL, TileType.QUICKSAND)) {
+            val map = TileMap(20, 20, 32f)
+            map.setTile(6, 5, hazard)
+            val trooper = Trooper(1, "JULES", x = map.tileCenterX(5), y = map.tileCenterY(5), hp = 3, maxHp = 3)
+            val chopper = Vehicle(24, VehicleType.CHOPPER, x = map.tileCenterX(5), y = map.tileCenterY(5))
+            assertTrue(sys.toggleBoardOrExit(listOf(trooper), listOf(chopper), FireteamId.ALL, map, mutableListOf()))
+
+            // Hover directly over the hazard tile with low HP so one enemy bullet destroys the chopper
+            chopper.x = map.tileCenterX(6)
+            chopper.y = map.tileCenterY(5)
+            trooper.x = chopper.x
+            trooper.y = chopper.y
+            trooper.quicksandTimer = 1.2f
+            chopper.hp = 10f
+
+            // Place enemy bullet just outside the wall tile (col 5, GROUND) within the 28 u vehicle hit radius
+            val projectiles = mutableListOf(
+                Projectile(
+                    id = 600,
+                    kind = ProjectileKind.ENEMY_BULLET,
+                    fromPlayer = false,
+                    x = map.tileCenterX(6) - 22f,
+                    y = map.tileCenterY(5),
+                    vx = 100f,
+                    vy = 0f,
+                    damage = 1f,
+                ),
+            )
+            combat.stepProjectilesAndExplosions(
+                projectiles = projectiles,
+                telegraphs = mutableListOf(),
+                explosions = mutableListOf(),
+                scorches = mutableListOf(),
+                troopers = listOf(trooper),
+                enemies = mutableListOf(),
+                structures = mutableListOf(),
+                vehicles = mutableListOf(chopper),
+                barrels = mutableListOf(),
+                civilians = mutableListOf(),
+                boss = null,
+                tileMap = map,
+                ruleset = Ruleset.TACTICAL,
+                missionLabel = "T4-M10 P1",
+                roster = RecruitRosterState(),
+                dt = 0.016f,
+                events = mutableListOf(),
+                onScoreGain = {},
+                onCivilianPenalty = {},
+                onBossDefeated = {},
+            )
+
+            assertTrue("Chopper should be destroyed over $hazard", chopper.destroyed)
+            assertTrue("Tactical trooper should survive over $hazard", trooper.alive)
+            assertEquals(null, trooper.vehicleId)
+            assertEquals(1, trooper.hp)
+            assertEquals(0f, trooper.quicksandTimer, 0.001f)
+            assertFalse("Ejected trooper must not be on blocked tile for $hazard", map.isBlockedForUnit(trooper.x, trooper.y, null))
+            assertTrue("Ejected trooper must not land on QUICKSAND for $hazard", map.tileAtWorld(trooper.x, trooper.y) != TileType.QUICKSAND)
+            assertTrue("Ejected trooper must not land on DEEP_WATER for $hazard", map.tileAtWorld(trooper.x, trooper.y) != TileType.DEEP_WATER)
+
+            val ejectX = trooper.x
+            val ejectY = trooper.y
+            repeat(15) {
+                sys.stepControlledAndOverwatch(
+                    troopers = listOf(trooper),
+                    vehicles = listOf(chopper),
+                    enemies = emptyList(),
+                    hostages = emptyList(),
+                    civilians = emptyList(),
+                    activeTeam = FireteamId.ALL,
+                    input = InputState(moveX = 0f, moveY = 1f),
+                    tileMap = map,
+                    ruleset = Ruleset.TACTICAL,
+                    missionLabel = "T4-M10 P1",
+                    roster = RecruitRosterState(),
+                    rng = SplitMix64(9L),
+                    dt = 1f / 60f,
+                    events = mutableListOf(),
+                    onFireRifle = { _, _ -> },
+                    onVehiclePrimaryFire = { _, _ -> },
+                    onVehicleSecondaryFire = { _, _ -> },
+                )
+            }
+            assertTrue(
+                "Ejected trooper should move freely after ejection from $hazard",
+                trooper.y > ejectY + 15f && trooper.x == ejectX,
+            )
+        }
+    }
+
+    @Test
+    fun resetAllProgressClearsLiveEntitiesAndRestoresReadyState() {
+        val engine = PlatoonEngine(seed = 99L)
+        engine.startNewCampaign(Ruleset.TACTICAL)
+        engine.deployFromMemorialHill()
+        engine.input.moveX = 1f
+        engine.input.aimX = 0.5f
+        engine.input.firingRifle = true
+        engine.toggleSplitOrRegroup()
+
+        val fresh = SaveData()
+        engine.resetAllProgress(fresh)
+
+        assertEquals(GamePhase.READY, engine.phase)
+        assertEquals(0, engine.score)
+        assertEquals(0, engine.phaseScore)
+        assertEquals(1, engine.blitzCombo)
+        assertEquals(0f, engine.blitzComboTimer, 0.001f)
+        assertEquals(null, engine.boss)
+        assertEquals(null, engine.lastDebrief)
+        assertFalse(engine.newHighScoreAchieved)
+        assertFalse(engine.isSquadSplit)
+        assertEquals(FireteamId.ALL, engine.activeFireteam)
+        assertEquals(0f, engine.trauma, 0.001f)
+        assertEquals(OrdnanceType.GRENADE, engine.selectedOrdnance)
+        assertEquals(0f, engine.input.moveX, 0.001f)
+        assertEquals(0f, engine.input.aimX, 0.001f)
+        assertFalse(engine.input.firingRifle)
+        assertTrue(engine.troopers.isEmpty())
+        assertTrue(engine.enemies.isEmpty())
+        assertTrue(engine.structures.isEmpty())
+        assertTrue(engine.vehicles.isEmpty())
+        assertTrue(engine.projectiles.isEmpty())
+        assertEquals(0, engine.roster.nextRecruitIndex)
+        assertTrue(engine.roster.fallenLedger.isEmpty())
+    }
 }

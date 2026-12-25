@@ -34,14 +34,14 @@ data class PlatoonIconControlSpec(
 )
 
 object PlatoonUiControls {
-    const val MIN_TOUCH_TARGET = 48f
+    const val MIN_TOUCH_TARGET = PlatoonLayout.MIN_TOUCH_TARGET
     const val MIN_GAP = 8f
-    const val CLOSE_X_SIZE = 48f
+    const val CLOSE_X_SIZE = PlatoonLayout.MIN_TOUCH_TARGET
     const val ICON_INSET_X = 22f
     const val ICON_TEXT_SHIFT_X = 12f
 
     val ALL: List<PlatoonIconControlSpec> = listOf(
-        PlatoonIconControlSpec("hud_pause", "Pause operation", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, 52f, 48f),
+        PlatoonIconControlSpec("hud_pause", "Pause operation", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET),
         PlatoonIconControlSpec("title_how_to", "How to command", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.TITLE),
         PlatoonIconControlSpec("title_settings", "Open settings", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.TITLE),
         PlatoonIconControlSpec("title_about", "About Pocket Platoon", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.TITLE),
@@ -68,30 +68,100 @@ object PlatoonUiControls {
         h = CLOSE_X_SIZE,
     )
 
-    fun computeTitleUtilityRects(leftX: Float, bottomY: Float, worldW: Float, worldH: Float): Triple<SimRect, SimRect, SimRect> {
-        val cardW = 420f
-        val cardH = 376f
-        val cardX = leftX + (worldW - cardW) * 0.5f
-        val cardY = bottomY + (worldH - cardH) * 0.5f
-        val subW = (cardW - 64f) / 3f
-        val howTo = SimRect(cardX + 24f, cardY + 20f, subW, 48f)
-        val settings = SimRect(cardX + 32f + subW, cardY + 20f, subW, 48f)
-        val about = SimRect(cardX + 40f + subW * 2f, cardY + 20f, subW, 48f)
+    fun computeTitleCard(
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeTop: Float = 0f,
+        safeBottom: Float = 0f,
+    ): SimRect = centeredCard(leftX, bottomY, worldW, worldH, 460f, 426f, safeLeft, safeRight, safeTop, safeBottom)
+
+    fun computeTitleUtilityRects(
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeTop: Float = 0f,
+        safeBottom: Float = 0f,
+    ): Triple<SimRect, SimRect, SimRect> {
+        val card = computeTitleCard(leftX, bottomY, worldW, worldH, safeLeft, safeRight, safeTop, safeBottom)
+        val subW = (card.w - 64f) / 3f
+        val howTo = SimRect(card.x + 24f, card.y + 16f, subW, MIN_TOUCH_TARGET)
+        val settings = SimRect(card.x + 32f + subW, card.y + 16f, subW, MIN_TOUCH_TARGET)
+        val about = SimRect(card.x + 40f + subW * 2f, card.y + 16f, subW, MIN_TOUCH_TARGET)
         return Triple(howTo, settings, about)
     }
 
-    fun computeSettingsCard(leftX: Float, bottomY: Float, worldW: Float, worldH: Float): SimRect =
-        SimRect(leftX + (worldW - 640f) * 0.5f, bottomY + (worldH - 440f) * 0.5f, 640f, 440f)
+    fun computeSettingsCard(
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeTop: Float = 0f,
+        safeBottom: Float = 0f,
+    ): SimRect = centeredCard(leftX, bottomY, worldW, worldH, 680f, 452f, safeLeft, safeRight, safeTop, safeBottom)
 
-    fun computeHowToCard(leftX: Float, bottomY: Float, worldW: Float, worldH: Float): SimRect =
-        SimRect(leftX + (worldW - 560f) * 0.5f, bottomY + (worldH - 380f) * 0.5f, 560f, 380f)
+    fun computeHowToCard(
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeTop: Float = 0f,
+        safeBottom: Float = 0f,
+    ): SimRect = centeredCard(leftX, bottomY, worldW, worldH, 680f, 436f, safeLeft, safeRight, safeTop, safeBottom)
 
-    fun computeAboutCard(leftX: Float, bottomY: Float, worldW: Float, worldH: Float): SimRect =
-        SimRect(leftX + (worldW - 420f) * 0.5f, bottomY + (worldH - 380f) * 0.5f, 420f, 380f)
+    fun computeAboutCard(
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeTop: Float = 0f,
+        safeBottom: Float = 0f,
+    ): SimRect = centeredCard(leftX, bottomY, worldW, worldH, 480f, 426f, safeLeft, safeRight, safeTop, safeBottom)
 
-    fun hudPauseRect(worldW: Float, worldH: Float, safeTopInset: Float = 0f, leftHanded: Boolean = false): SimRect {
+    fun centeredCard(
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        desiredW: Float,
+        desiredH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeTop: Float = 0f,
+        safeBottom: Float = 0f,
+    ): SimRect {
+        val availW = (worldW - safeLeft - safeRight - 16f).coerceAtLeast(360f)
+        val availH = (worldH - safeTop - safeBottom - 16f).coerceAtLeast(240f)
+        val w = desiredW.coerceAtMost(availW)
+        val h = desiredH.coerceAtMost(availH)
+        val cx = leftX + safeLeft + (worldW - safeLeft - safeRight) * 0.5f
+        val cy = bottomY + safeBottom + (worldH - safeTop - safeBottom) * 0.5f
+        return SimRect(cx - w * 0.5f, cy - h * 0.5f, w, h)
+    }
+
+    fun hudPauseRect(
+        worldW: Float,
+        worldH: Float,
+        safeTopInset: Float = 0f,
+        leftHanded: Boolean = false,
+        safeBottomInset: Float = 0f,
+        safeLeftInset: Float = 0f,
+        safeRightInset: Float = 0f,
+    ): SimRect {
         val layout = PlatoonLayout()
-        layout.recompute(worldW, worldH, safeTopInset, leftHanded)
+        layout.recompute(worldW, worldH, safeTopInset, leftHanded, safeBottomInset, safeLeftInset, safeRightInset)
         return layout.pauseButton
     }
 }

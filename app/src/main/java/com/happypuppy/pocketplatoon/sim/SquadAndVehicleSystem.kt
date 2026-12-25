@@ -43,6 +43,120 @@ class SquadAndVehicleSystem {
         return teamMembers.ifEmpty { alive }
     }
 
+    private fun hasAliveInTeam(troopers: List<Trooper>, activeTeam: FireteamId): Boolean {
+        if (activeTeam == FireteamId.ALL) return false
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
+            if (t.alive && t.fireteam == activeTeam) return true
+        }
+        return false
+    }
+
+    private fun findActiveVehicleById(vehicles: List<Vehicle>, vehicleId: Int): Vehicle? {
+        for (i in 0 until vehicles.size) {
+            val v = vehicles[i]
+            if (v.id == vehicleId && !v.destroyed) return v
+        }
+        return null
+    }
+
+    fun findLeadControlledTrooper(troopers: List<Trooper>, activeTeam: FireteamId): Trooper? {
+        var firstAlive: Trooper? = null
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
+            if (!t.alive) continue
+            if (activeTeam == FireteamId.ALL) return t
+            if (t.fireteam == activeTeam) return t
+            if (firstAlive == null) firstAlive = t
+        }
+        return firstAlive
+    }
+
+    fun fillControlledCentroid(
+        troopers: List<Trooper>,
+        vehicles: List<Vehicle>,
+        activeTeam: FireteamId,
+        out: FloatArray,
+    ): Boolean {
+        val filterByTeam = hasAliveInTeam(troopers, activeTeam)
+        var sx = 0f
+        var sy = 0f
+        var count = 0
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
+            if (!t.alive) continue
+            if (filterByTeam && t.fireteam != activeTeam) continue
+            val vId = t.vehicleId
+            val v = if (vId != null) findActiveVehicleById(vehicles, vId) else null
+            if (v != null) {
+                sx += v.x
+                sy += v.y
+            } else {
+                sx += t.x
+                sy += t.y
+            }
+            count++
+        }
+        if (count == 0) {
+            out[0] = 0f
+            out[1] = 0f
+            return false
+        }
+        out[0] = sx / count
+        out[1] = sy / count
+        return true
+    }
+
+    fun canBoardVehicleState(
+        troopers: List<Trooper>,
+        vehicles: List<Vehicle>,
+        activeTeam: FireteamId,
+    ): Int {
+        val filterByTeam = hasAliveInTeam(troopers, activeTeam)
+        var sx = 0f
+        var sy = 0f
+        var count = 0
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
+            if (!t.alive) continue
+            if (filterByTeam && t.fireteam != activeTeam) continue
+            val vId = t.vehicleId
+            if (vId != null) return 2
+            sx += t.x
+            sy += t.y
+            count++
+        }
+        if (count == 0) return 0
+        val cx = sx / count
+        val cy = sy / count
+        val maxRangeSq = BOARD_RANGE * BOARD_RANGE
+        for (i in 0 until vehicles.size) {
+            val v = vehicles[i]
+            if (!v.destroyed && distSq(cx, cy, v.x, v.y) <= maxRangeSq) {
+                return 1
+            }
+        }
+        return 0
+    }
+
+    fun controlledVehicleType(
+        troopers: List<Trooper>,
+        vehicles: List<Vehicle>,
+        activeTeam: FireteamId,
+    ): VehicleType? {
+        val filterByTeam = hasAliveInTeam(troopers, activeTeam)
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
+            if (!t.alive) continue
+            if (filterByTeam && t.fireteam != activeTeam) continue
+            val vId = t.vehicleId
+            if (vId != null) {
+                return findActiveVehicleById(vehicles, vId)?.type
+            }
+        }
+        return null
+    }
+
     fun getControlledCentroid(
         troopers: List<Trooper>,
         vehicles: List<Vehicle>,

@@ -147,7 +147,8 @@ class CombatAndOrdnanceSystem {
         return true
     }
 
-    fun computeAimPreview(
+    fun fillAimPreview(
+        out: AimPreview,
         ordnance: OrdnanceType,
         originX: Float,
         originY: Float,
@@ -161,8 +162,8 @@ class CombatAndOrdnanceSystem {
         val targetDist = ordnance.maxRange * distRatio
         val targetX = originX + cos(aimAngleRad) * targetDist
         val targetY = originY + sin(aimAngleRad) * targetDist
-        val xs = FloatArray(10)
-        val ys = FloatArray(10)
+        val xs = out.arcPointsX
+        val ys = out.arcPointsY
         val arcHeight = if (ordnance == OrdnanceType.GRENADE || ordnance == OrdnanceType.EMP) {
             28f * spec.grenadeSpeedMult
         } else {
@@ -173,20 +174,44 @@ class CombatAndOrdnanceSystem {
             xs[i] = originX + (targetX - originX) * u
             ys[i] = originY + (targetY - originY) * u + (4f * arcHeight * u * (1f - u))
         }
-        val allyInside = ordnance != OrdnanceType.EMP && troopers.any {
-            it.alive && it.vehicleId == null && distSq(it.x, it.y, targetX, targetY) <= ordnance.blastRadius * ordnance.blastRadius
+        var allyInside = false
+        if (ordnance != OrdnanceType.EMP) {
+            val blastSq = ordnance.blastRadius * ordnance.blastRadius
+            for (i in 0 until troopers.size) {
+                val t = troopers[i]
+                if (t.alive && t.vehicleId == null && distSq(t.x, t.y, targetX, targetY) <= blastSq) {
+                    allyInside = true
+                    break
+                }
+            }
         }
-        return AimPreview(
-            active = true,
-            ordnance = ordnance,
-            targetX = targetX,
-            targetY = targetY,
-            blastRadius = ordnance.blastRadius,
-            allyInBlast = allyInside,
-            arcPointsX = xs,
-            arcPointsY = ys,
-        )
+        out.active = true
+        out.ordnance = ordnance
+        out.targetX = targetX
+        out.targetY = targetY
+        out.blastRadius = ordnance.blastRadius
+        out.allyInBlast = allyInside
+        return out
     }
+
+    fun computeAimPreview(
+        ordnance: OrdnanceType,
+        originX: Float,
+        originY: Float,
+        aimAngleRad: Float,
+        aimDistRatio: Float,
+        leadRank: Int,
+        troopers: List<Trooper>,
+    ): AimPreview = fillAimPreview(
+        out = AimPreview(),
+        ordnance = ordnance,
+        originX = originX,
+        originY = originY,
+        aimAngleRad = aimAngleRad,
+        aimDistRatio = aimDistRatio,
+        leadRank = leadRank,
+        troopers = troopers,
+    )
 
     fun stepProjectilesAndExplosions(
         projectiles: MutableList<Projectile>,
@@ -461,10 +486,16 @@ class CombatAndOrdnanceSystem {
                 // Enemy projectile vs player vehicles or troopers (note: player rifles NEVER hit allies)
                 for (v in vehicles) {
                     if (!v.destroyed && v.occupiedByPlayer && distSq(p.x, p.y, v.x, v.y) <= 28f * 28f) {
-                        v.hp -= p.damage * 14f
-                        events.add(SimEvent.MetalRicochet)
+                        val vehDmg = if (p.blastRadius > 0f) p.damage else p.damage * 14f
+                        v.hp -= vehDmg
+                        if (p.blastRadius > 0f) {
+                            explosions.add(ExplosionFx(p.x, p.y, p.blastRadius))
+                            events.add(SimEvent.ExplosionSmall)
+                        } else {
+                            events.add(SimEvent.MetalRicochet)
+                        }
                         if (v.hp <= 0f) {
-                            destroyVehicle(v, troopers, ruleset, missionLabel, roster, explosions, events)
+                            destroyVehicle(v, troopers, tileMap, ruleset, missionLabel, roster, explosions, events)
                         }
                         consumed = true
                         break
@@ -956,6 +987,7 @@ class CombatAndOrdnanceSystem {
     private fun destroyVehicle(
         v: Vehicle,
         troopers: List<Trooper>,
+        tileMap: TileMap,
         ruleset: Ruleset,
         missionLabel: String,
         roster: RecruitRosterState,
@@ -966,6 +998,9 @@ class CombatAndOrdnanceSystem {
         v.occupiedByPlayer = false
         explosions.add(ExplosionFx(v.x, v.y, 56f))
         events.add(SimEvent.ExplosionBuilding)
+        var ejectComputed = false
+        var ejectX = v.x
+        var ejectY = v.y
         for (t in troopers) {
             if (t.alive && t.vehicleId == v.id) {
                 t.vehicleId = null
@@ -975,11 +1010,95 @@ class CombatAndOrdnanceSystem {
                     roster.recordFallen(t, missionLabel)
                     events.add(SimEvent.TrooperDown)
                 } else {
+                    if (!ejectComputed) {
+                        val pos = FloatArray(2)
+                        findSafeEjectPosition(tileMap, v.x, v.y, pos)
+                        ejectX = pos[0]
+                        ejectY = pos[1]
+                        ejectComputed = true
+                    }
+                    t.x = ejectX
+                    t.y = ejectY
+                    t.anchorX = ejectX
+                    t.anchorY = ejectY
+                    t.quicksandTimer = 0f
                     t.hp = 1
                     events.add(SimEvent.TrooperHit)
                 }
             }
         }
+    }
+
+    private fun findSafeEjectPosition(
+        tileMap: TileMap,
+        worldX: Float,
+        worldY: Float,
+        out: FloatArray,
+    ) {
+        if (!tileMap.isBlockedForUnit(worldX, worldY, null) &&
+            tileMap.tileAtWorld(worldX, worldY) != TileType.QUICKSAND
+        ) {
+            out[0] = worldX
+            out[1] = worldY
+            return
+        }
+        val startCol = tileMap.worldToCol(worldX)
+        val startRow = tileMap.worldToRow(worldY)
+        val maxCells = 256
+        val queueCol = IntArray(maxCells)
+        val queueRow = IntArray(maxCells)
+        val visited = HashSet<Int>(maxCells)
+        var head = 0
+        var tail = 0
+
+        visited.add(tileMap.index(startCol, startRow))
+        queueCol[tail] = startCol
+        queueRow[tail] = startRow
+        tail++
+
+        var hasFallback = false
+        var fallbackX = worldX
+        var fallbackY = worldY
+        val dCol = intArrayOf(1, -1, 0, 0)
+        val dRow = intArrayOf(0, 0, 1, -1)
+
+        while (head < tail) {
+            val c = queueCol[head]
+            val r = queueRow[head]
+            head++
+
+            val cx = tileMap.tileCenterX(c)
+            val cy = tileMap.tileCenterY(r)
+            if (!tileMap.isBlockedForUnit(cx, cy, null)) {
+                val tile = tileMap.getTile(c, r)
+                if (tile != TileType.QUICKSAND && tile != TileType.DEEP_WATER) {
+                    out[0] = cx
+                    out[1] = cy
+                    return
+                }
+                if (!hasFallback) {
+                    hasFallback = true
+                    fallbackX = cx
+                    fallbackY = cy
+                }
+            }
+
+            for (i in 0 until 4) {
+                if (tail >= maxCells) break
+                val nc = c + dCol[i]
+                val nr = r + dRow[i]
+                if (!tileMap.inBounds(nc, nr)) continue
+                val key = tileMap.index(nc, nr)
+                if (visited.add(key)) {
+                    queueCol[tail] = nc
+                    queueRow[tail] = nr
+                    tail++
+                }
+            }
+        }
+
+        out[0] = fallbackX
+        out[1] = fallbackY
     }
 
     fun damageTrooperFromEnemy(

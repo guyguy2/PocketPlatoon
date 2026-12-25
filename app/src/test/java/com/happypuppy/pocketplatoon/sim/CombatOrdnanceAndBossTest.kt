@@ -2,6 +2,7 @@ package com.happypuppy.pocketplatoon.sim
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -398,5 +399,173 @@ class CombatOrdnanceAndBossTest {
         )
         assertTrue(preview.active)
         assertTrue(preview.allyInBlast)
+    }
+
+    @Test
+    fun turretRocketDealsRawDamageToOccupiedTankWhileEnemyBulletDeals14x() {
+        val combat = CombatAndOrdnanceSystem()
+        val squad = SquadAndVehicleSystem()
+        val map = TileMap(20, 20, 32f)
+        val trooper = Trooper(1, "JULES", x = 200f, y = 200f, hp = 3, maxHp = 3)
+        val tank = Vehicle(20, VehicleType.TANK, x = 200f, y = 200f)
+        assertEquals(420f, tank.hp, 0.01f)
+        assertTrue(squad.toggleBoardOrExit(listOf(trooper), listOf(tank), FireteamId.ALL, map, mutableListOf()))
+        assertTrue(tank.occupiedByPlayer)
+
+        val rocketProjectiles = mutableListOf(
+            Projectile(
+                id = 500,
+                kind = ProjectileKind.ROCKET,
+                fromPlayer = false,
+                x = 190f,
+                y = 200f,
+                vx = 260f,
+                vy = 0f,
+                blastRadius = 36f,
+                damage = 42f,
+            ),
+        )
+        val rocketExplosions = mutableListOf<ExplosionFx>()
+        val rocketEvents = mutableListOf<SimEvent>()
+        combat.stepProjectilesAndExplosions(
+            projectiles = rocketProjectiles,
+            telegraphs = mutableListOf(),
+            explosions = rocketExplosions,
+            scorches = mutableListOf(),
+            troopers = listOf(trooper),
+            enemies = mutableListOf(),
+            structures = mutableListOf(),
+            vehicles = mutableListOf(tank),
+            barrels = mutableListOf(),
+            civilians = mutableListOf(),
+            boss = null,
+            tileMap = map,
+            ruleset = Ruleset.TACTICAL,
+            missionLabel = "T2-M5 P1",
+            roster = RecruitRosterState(),
+            dt = 0.016f,
+            events = rocketEvents,
+            onScoreGain = {},
+            onCivilianPenalty = {},
+            onBossDefeated = {},
+        )
+        assertFalse(tank.destroyed)
+        assertEquals(378f, tank.hp, 0.01f)
+        assertEquals(1, rocketExplosions.size)
+        assertEquals(36f, rocketExplosions[0].radius, 0.01f)
+        assertTrue(rocketEvents.any { it is SimEvent.ExplosionSmall })
+
+        val bulletProjectiles = mutableListOf(
+            Projectile(
+                id = 501,
+                kind = ProjectileKind.ENEMY_BULLET,
+                fromPlayer = false,
+                x = 190f,
+                y = 200f,
+                vx = 290f,
+                vy = 0f,
+                blastRadius = 0f,
+                damage = 1f,
+            ),
+        )
+        val bulletExplosions = mutableListOf<ExplosionFx>()
+        val bulletEvents = mutableListOf<SimEvent>()
+        combat.stepProjectilesAndExplosions(
+            projectiles = bulletProjectiles,
+            telegraphs = mutableListOf(),
+            explosions = bulletExplosions,
+            scorches = mutableListOf(),
+            troopers = listOf(trooper),
+            enemies = mutableListOf(),
+            structures = mutableListOf(),
+            vehicles = mutableListOf(tank),
+            barrels = mutableListOf(),
+            civilians = mutableListOf(),
+            boss = null,
+            tileMap = map,
+            ruleset = Ruleset.TACTICAL,
+            missionLabel = "T2-M5 P1",
+            roster = RecruitRosterState(),
+            dt = 0.016f,
+            events = bulletEvents,
+            onScoreGain = {},
+            onCivilianPenalty = {},
+            onBossDefeated = {},
+        )
+        assertFalse(tank.destroyed)
+        assertEquals(364f, tank.hp, 0.01f)
+        assertTrue(bulletExplosions.isEmpty())
+        assertTrue(bulletEvents.any { it is SimEvent.MetalRicochet })
+    }
+
+    @Test
+    fun fillAimPreviewMutatesInPlaceAndCanBoardVehicleStateTracks012() {
+        val combat = CombatAndOrdnanceSystem()
+        val ally = Trooper(1, "JULES", x = 200f, y = 200f)
+        val reusable = AimPreview()
+        val filled = combat.fillAimPreview(
+            out = reusable,
+            ordnance = OrdnanceType.GRENADE,
+            originX = 100f,
+            originY = 200f,
+            aimAngleRad = 0f,
+            aimDistRatio = 0.48f,
+            leadRank = 4,
+            troopers = listOf(ally),
+        )
+        val computed = combat.computeAimPreview(
+            ordnance = OrdnanceType.GRENADE,
+            originX = 100f,
+            originY = 200f,
+            aimAngleRad = 0f,
+            aimDistRatio = 0.48f,
+            leadRank = 4,
+            troopers = listOf(ally),
+        )
+        assertSame(reusable, filled)
+        assertEquals(computed.active, filled.active)
+        assertEquals(computed.ordnance, filled.ordnance)
+        assertEquals(computed.targetX, filled.targetX, 0.001f)
+        assertEquals(computed.targetY, filled.targetY, 0.001f)
+        assertEquals(computed.blastRadius, filled.blastRadius, 0.001f)
+        assertEquals(computed.allyInBlast, filled.allyInBlast)
+        for (i in 0 until 10) {
+            assertEquals(computed.arcPointsX[i], filled.arcPointsX[i], 0.001f)
+            assertEquals(computed.arcPointsY[i], filled.arcPointsY[i], 0.001f)
+        }
+
+        val engine = PlatoonEngine(seed = 42L)
+        engine.startNewCampaign(Ruleset.TACTICAL)
+        engine.deployFromMemorialHill()
+        engine.vehicles.clear()
+        assertEquals(0, engine.canBoardVehicleState())
+        assertFalse(engine.isPlayerInGroundVehicle())
+        assertFalse(engine.isPlayerInChopper())
+
+        val (cx, cy) = engine.getControlledCentroid()
+        engine.vehicles.add(Vehicle(700, VehicleType.JEEP, x = cx + 8f, y = cy))
+        assertEquals(1, engine.canBoardVehicleState())
+        assertEquals(true to false, engine.canBoardOrExitVehicle())
+
+        assertTrue(engine.toggleBoardOrExitVehicle())
+        assertEquals(2, engine.canBoardVehicleState())
+        assertEquals(true to true, engine.canBoardOrExitVehicle())
+        assertTrue(engine.isPlayerInGroundVehicle())
+        assertFalse(engine.isPlayerInChopper())
+
+        val enginePreview = AimPreview(active = true)
+        engine.input.aimX = 0f
+        engine.input.aimY = 0f
+        assertSame(enginePreview, engine.fillAimPreview(enginePreview))
+        assertFalse(enginePreview.active)
+
+        engine.input.aimX = 0.8f
+        engine.input.aimY = 0.2f
+        val expectedEnginePreview = engine.computeAimPreview(OrdnanceType.ROCKET)
+        assertSame(enginePreview, engine.fillAimPreview(enginePreview, OrdnanceType.ROCKET))
+        assertEquals(expectedEnginePreview.active, enginePreview.active)
+        assertEquals(expectedEnginePreview.ordnance, enginePreview.ordnance)
+        assertEquals(expectedEnginePreview.targetX, enginePreview.targetX, 0.001f)
+        assertEquals(expectedEnginePreview.targetY, enginePreview.targetY, 0.001f)
     }
 }

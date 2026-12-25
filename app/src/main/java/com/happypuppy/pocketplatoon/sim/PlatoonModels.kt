@@ -509,12 +509,12 @@ data class SaveData(
 )
 
 data class AimPreview(
-    val active: Boolean = false,
-    val ordnance: OrdnanceType = OrdnanceType.GRENADE,
-    val targetX: Float = 0f,
-    val targetY: Float = 0f,
-    val blastRadius: Float = 46f,
-    val allyInBlast: Boolean = false,
+    var active: Boolean = false,
+    var ordnance: OrdnanceType = OrdnanceType.GRENADE,
+    var targetX: Float = 0f,
+    var targetY: Float = 0f,
+    var blastRadius: Float = 46f,
+    var allyInBlast: Boolean = false,
     val arcPointsX: FloatArray = FloatArray(10),
     val arcPointsY: FloatArray = FloatArray(10),
 )

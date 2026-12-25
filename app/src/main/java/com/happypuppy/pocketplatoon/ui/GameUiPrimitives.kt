@@ -92,6 +92,17 @@ object GameUiPrimitives {
         drawRoundedRectFilled(shapes, rect.x, rect.y, rect.w, rect.h, radius, bg)
     }
 
+    fun drawButtonFilledOffset(
+        shapes: ShapeRenderer,
+        rect: SimRect,
+        offsetX: Float,
+        offsetY: Float,
+        bg: Color,
+        radius: Float = 12f,
+    ) {
+        drawRoundedRectFilled(shapes, offsetX + rect.x, offsetY + rect.y, rect.w, rect.h, radius, bg)
+    }
+
     fun drawCenteredText(
         batch: SpriteBatch,
         font: BitmapFont,
@@ -105,6 +116,29 @@ object GameUiPrimitives {
         font.data.setScale(scale)
         font.color = color
         layout.setText(font, text)
+        font.draw(batch, layout, centerX - layout.width * 0.5f, centerY + layout.height * 0.5f)
+    }
+
+    fun drawFittedCenteredText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        text: String,
+        centerX: Float,
+        centerY: Float,
+        maxWidth: Float,
+        preferredScale: Float = 1f,
+        color: Color = GameUiPalette.TEXT_PRIMARY,
+        minScale: Float = 0.24f,
+    ) {
+        font.data.setScale(preferredScale)
+        font.color = color
+        layout.setText(font, text)
+        if (maxWidth > 0f && layout.width > maxWidth && layout.width > 0f) {
+            val fitted = (preferredScale * (maxWidth / layout.width)).coerceAtLeast(minScale)
+            font.data.setScale(fitted)
+            layout.setText(font, text)
+        }
         font.draw(batch, layout, centerX - layout.width * 0.5f, centerY + layout.height * 0.5f)
     }
 
@@ -124,6 +158,29 @@ object GameUiPrimitives {
         font.draw(batch, layout, x, centerY + layout.height * 0.5f)
     }
 
+    fun drawFittedLeftText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        text: String,
+        x: Float,
+        centerY: Float,
+        maxWidth: Float,
+        preferredScale: Float = 1f,
+        color: Color = GameUiPalette.TEXT_PRIMARY,
+        minScale: Float = 0.24f,
+    ) {
+        font.data.setScale(preferredScale)
+        font.color = color
+        layout.setText(font, text)
+        if (maxWidth > 0f && layout.width > maxWidth && layout.width > 0f) {
+            val fitted = (preferredScale * (maxWidth / layout.width)).coerceAtLeast(minScale)
+            font.data.setScale(fitted)
+            layout.setText(font, text)
+        }
+        font.draw(batch, layout, x, centerY + layout.height * 0.5f)
+    }
+
     fun drawRightText(
         batch: SpriteBatch,
         font: BitmapFont,
@@ -137,6 +194,29 @@ object GameUiPrimitives {
         font.data.setScale(scale)
         font.color = color
         layout.setText(font, text)
+        font.draw(batch, layout, rightX - layout.width, centerY + layout.height * 0.5f)
+    }
+
+    fun drawFittedRightText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        text: String,
+        rightX: Float,
+        centerY: Float,
+        maxWidth: Float,
+        preferredScale: Float = 1f,
+        color: Color = GameUiPalette.TEXT_PRIMARY,
+        minScale: Float = 0.24f,
+    ) {
+        font.data.setScale(preferredScale)
+        font.color = color
+        layout.setText(font, text)
+        if (maxWidth > 0f && layout.width > maxWidth && layout.width > 0f) {
+            val fitted = (preferredScale * (maxWidth / layout.width)).coerceAtLeast(minScale)
+            font.data.setScale(fitted)
+            layout.setText(font, text)
+        }
         font.draw(batch, layout, rightX - layout.width, centerY + layout.height * 0.5f)
     }
 }

@@ -80,11 +80,15 @@ class UiIconControlsTest {
         for ((w, h) in viewports) {
             val settingsCard = PlatoonUiControls.computeSettingsCard(0f, 0f, w, h)
             val settingsCloseX = PlatoonUiControls.modalCloseXRect(settingsCard)
-            assertTrue("Settings X width >= 48", settingsCloseX.w >= PlatoonUiControls.MIN_TOUCH_TARGET)
-            assertTrue("Settings X height >= 48", settingsCloseX.h >= PlatoonUiControls.MIN_TOUCH_TARGET)
+            assertTrue("Settings X width >= MIN_TOUCH_TARGET", settingsCloseX.w >= PlatoonUiControls.MIN_TOUCH_TARGET)
+            assertTrue("Settings X height >= MIN_TOUCH_TARGET", settingsCloseX.h >= PlatoonUiControls.MIN_TOUCH_TARGET)
             assertTrue("Settings X inside card", settingsCloseX.x + settingsCloseX.w <= settingsCard.x + settingsCard.w - 8f)
             assertTrue("Settings X clears title", settingsCloseX.x - settingsCard.centerX >= 200f)
-            val topRightRow = SimRect(settingsCard.x + settingsCard.w - 286f - 24f, settingsCard.y + 320f, 286f, 48f)
+            val btnH = PlatoonUiControls.MIN_TOUCH_TARGET
+            val rowGap = PlatoonUiControls.MIN_GAP
+            val colW = (settingsCard.w - 56f) * 0.5f
+            val topRightRowY = settingsCard.y + 14f + (btnH + rowGap) * 4f
+            val topRightRow = SimRect(settingsCard.x + settingsCard.w - colW - 24f, topRightRowY, colW, btnH)
             assertFalse("Settings X does not overlap top-right setting row", overlaps(settingsCloseX, topRightRow))
             assertTrue("Settings X has >= 8u gap above top-right setting row", gap(settingsCloseX, topRightRow) >= PlatoonUiControls.MIN_GAP)
 

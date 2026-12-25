@@ -16,6 +16,7 @@ import com.happypuppy.pocketplatoon.input.PlatoonInputController
 import com.happypuppy.pocketplatoon.render.PlatoonSprites
 import com.happypuppy.pocketplatoon.render.PlatoonWorldRenderer
 import com.happypuppy.pocketplatoon.render.TileAndBackdropRenderer
+import com.happypuppy.pocketplatoon.sim.AimPreview
 import com.happypuppy.pocketplatoon.sim.GamePhase
 import com.happypuppy.pocketplatoon.sim.PlatoonEngine
 import com.happypuppy.pocketplatoon.sim.PlatoonLayout
@@ -57,7 +58,13 @@ class PocketPlatoonGdxGame(
     private val splashLayout = GlyphLayout()
     private val splashColor = Color()
     private val frameEvents = ArrayList<SimEvent>(16)
+    private val uiClickEventList = listOf<SimEvent>(SimEvent.UiClick)
+    private val scratchAimPreview = AimPreview()
 
+    private var lastRawInsetTop = -1
+    private var lastRawInsetBottom = -1
+    private var lastRawInsetLeft = -1
+    private var lastRawInsetRight = -1
     private var firstFrameDispatched = false
     private var toastMessage: String? = null
     private var toastWarning: Boolean = false
@@ -80,9 +87,6 @@ class PocketPlatoonGdxGame(
 
         engine = PlatoonEngine()
         engine.loadSaveData(repository.load())
-        if (buildInfo.systemReducedMotionProvider()) {
-            engine.settings.reducedMotion = true
-        }
 
         splash = StartupSplashController()
         memorialOverlay = MemorialHillOverlay(sprites, backdropRenderer)
@@ -97,13 +101,13 @@ class PocketPlatoonGdxGame(
             onSaveRequested = { repository.save(engine.exportSaveData()) },
             onResetProgressRequested = {
                 val fresh = repository.resetAll()
-                engine.loadSaveData(fresh)
-                engine.roster.resetForNewCampaign()
+                engine.resetAllProgress(fresh)
             },
             onOpenPrivacy = onOpenPrivacy,
             onRateApp = onRateApp,
-            onUiClick = { audio.handleEvents(listOf(SimEvent.UiClick), engine.settings) },
+            onUiClick = { audio.handleEvents(uiClickEventList, engine.settings) },
             onSystemBackOnMenu = onExitApp,
+            isSystemReducedMotion = buildInfo.systemReducedMotionProvider,
         )
 
         Gdx.input.inputProcessor = inputController
@@ -113,18 +117,42 @@ class PocketPlatoonGdxGame(
     override fun resize(width: Int, height: Int) {
         worldViewport.update(width, height, false)
         uiViewport.update(width, height, true)
-        val safeTop = Gdx.graphics.safeInsetTop.toFloat() * (uiViewport.worldHeight / height.coerceAtLeast(1))
+        syncLayoutInsets(width, height, force = true)
+    }
+
+    private fun syncLayoutInsets(screenW: Int, screenH: Int, force: Boolean = false) {
+        val rawTop = Gdx.graphics.safeInsetTop
+        val rawBottom = Gdx.graphics.safeInsetBottom
+        val rawLeft = Gdx.graphics.safeInsetLeft
+        val rawRight = Gdx.graphics.safeInsetRight
+        val insetsChanged = rawTop != lastRawInsetTop ||
+            rawBottom != lastRawInsetBottom ||
+            rawLeft != lastRawInsetLeft ||
+            rawRight != lastRawInsetRight
+        if (!force && !insetsChanged && engine.layout.leftHanded == engine.settings.leftHanded) {
+            return
+        }
+        lastRawInsetTop = rawTop
+        lastRawInsetBottom = rawBottom
+        lastRawInsetLeft = rawLeft
+        lastRawInsetRight = rawRight
+        val scaleY = uiViewport.worldHeight / screenH.coerceAtLeast(1)
+        val scaleX = uiViewport.worldWidth / screenW.coerceAtLeast(1)
         engine.layout.recompute(
             worldW = uiViewport.worldWidth,
             worldH = uiViewport.worldHeight,
-            safeTopInset = safeTop,
+            safeTopInset = rawTop.toFloat() * scaleY,
             leftHanded = engine.settings.leftHanded,
+            safeBottomInset = rawBottom.toFloat() * scaleY,
+            safeLeftInset = rawLeft.toFloat() * scaleX,
+            safeRightInset = rawRight.toFloat() * scaleX,
         )
     }
 
     override fun render() {
         val rawDt = Gdx.graphics.deltaTime
-        val effectiveReducedMotion = engine.settings.reducedMotion || buildInfo.systemReducedMotionProvider()
+        val systemReducedMotion = buildInfo.systemReducedMotionProvider()
+        val effectiveReducedMotion = engine.settings.reducedMotion || systemReducedMotion
 
         if (splash.isActive) {
             splash.step(rawDt, effectiveReducedMotion)
@@ -138,11 +166,8 @@ class PocketPlatoonGdxGame(
             if (toastTimer <= 0f) toastMessage = null
         }
 
-        // Recompute layout cheaply if left-handed toggled
-        if (engine.layout.leftHanded != engine.settings.leftHanded) {
-            val safeTop = Gdx.graphics.safeInsetTop.toFloat() * (uiViewport.worldHeight / Gdx.graphics.height.coerceAtLeast(1))
-            engine.layout.recompute(uiViewport.worldWidth, uiViewport.worldHeight, safeTop, engine.settings.leftHanded)
-        }
+        // Recompute layout cheaply if left-handed toggled or 180-deg landscape flip swapped cutout insets
+        syncLayoutInsets(Gdx.graphics.width, Gdx.graphics.height)
 
         inputController.syncKeyboardInputs()
         engine.step(rawDt)
@@ -169,7 +194,7 @@ class PocketPlatoonGdxGame(
 
         val showUnderlying = !splash.isActive || splash.isRevealingUnderlying
         if (showUnderlying) {
-            renderActiveScreen(effectiveReducedMotion)
+            renderActiveScreen(effectiveReducedMotion, systemReducedMotion)
         }
         if (splash.isActive) {
             renderIntroSplash()
@@ -181,7 +206,7 @@ class PocketPlatoonGdxGame(
         }
     }
 
-    private fun renderActiveScreen(reducedMotion: Boolean) {
+    private fun renderActiveScreen(reducedMotion: Boolean, systemReducedMotion: Boolean) {
         val uiLeft = uiCam.position.x - uiViewport.worldWidth * 0.5f
         val uiBottom = uiCam.position.y - uiViewport.worldHeight * 0.5f
         val uiW = uiViewport.worldWidth
@@ -198,15 +223,15 @@ class PocketPlatoonGdxGame(
                     batch.begin()
                     backdropRenderer.drawCoverBackdrop(batch, sprites.bgMemorialHill, uiLeft, uiBottom, uiW, uiH, 0.78f)
                     batch.end()
-                    hudAndModals.renderOverlayModals(engine, buildInfo, batch, shapes, uiLeft, uiBottom, uiW, uiH)
+                    hudAndModals.renderOverlayModals(engine, buildInfo, batch, shapes, uiLeft, uiBottom, uiW, uiH, systemReducedMotion)
                 }
             }
             GamePhase.MEMORIAL_HILL -> {
                 uiCam.update()
                 batch.projectionMatrix = uiCam.combined
                 shapes.projectionMatrix = uiCam.combined
-                memorialOverlay.render(engine, batch, shapes, uiLeft, uiBottom, uiW, uiH)
-                hudAndModals.renderOverlayModals(engine, buildInfo, batch, shapes, uiLeft, uiBottom, uiW, uiH)
+                memorialOverlay.render(engine, batch, shapes, uiLeft, uiBottom, uiW, uiH, reducedMotion)
+                hudAndModals.renderOverlayModals(engine, buildInfo, batch, shapes, uiLeft, uiBottom, uiW, uiH, systemReducedMotion)
             }
             GamePhase.PLAYING, GamePhase.PAUSED, GamePhase.PHASE_DEBRIEF, GamePhase.VICTORY, GamePhase.GAME_OVER -> {
                 val shakeMag = if (reducedMotion) 0f else engine.trauma * engine.trauma * 9f
@@ -217,7 +242,7 @@ class PocketPlatoonGdxGame(
                 batch.projectionMatrix = worldCam.combined
                 shapes.projectionMatrix = worldCam.combined
 
-                val aimPreview = engine.computeAimPreview()
+                engine.fillAimPreview(scratchAimPreview)
                 worldRenderer.renderWorld(
                     engine = engine,
                     batch = batch,
@@ -228,7 +253,8 @@ class PocketPlatoonGdxGame(
                     worldH = worldViewport.worldHeight,
                     camX = worldCam.position.x,
                     camY = worldCam.position.y,
-                    aimPreview = aimPreview,
+                    aimPreview = scratchAimPreview,
+                    reducedMotion = reducedMotion,
                 )
 
                 // Screen-space Option A HUD & Modals
@@ -250,7 +276,7 @@ class PocketPlatoonGdxGame(
                     toastMessage = toastMessage,
                     toastWarning = toastWarning,
                 )
-                hudAndModals.renderOverlayModals(engine, buildInfo, batch, shapes, uiLeft, uiBottom, uiW, uiH)
+                hudAndModals.renderOverlayModals(engine, buildInfo, batch, shapes, uiLeft, uiBottom, uiW, uiH, systemReducedMotion)
             }
         }
     }

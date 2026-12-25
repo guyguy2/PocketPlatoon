@@ -53,9 +53,19 @@ class PlatoonWorldRenderer(
     }
     private val activeSortList = ArrayList<SortEntry>(256)
     private var sortPoolUsed = 0
-    private val entryComparator = Comparator<SortEntry> { a, b ->
-        // Top-to-bottom Y-sort (higher Y drawn first, lower Y drawn on top)
-        b.sortY.compareTo(a.sortY)
+
+    private fun sortActiveEntriesByYDescending() {
+        val n = activeSortList.size
+        for (i in 1 until n) {
+            val key = activeSortList[i]
+            val keyY = key.sortY
+            var j = i - 1
+            while (j >= 0 && activeSortList[j].sortY < keyY) {
+                activeSortList[j + 1] = activeSortList[j]
+                j--
+            }
+            activeSortList[j + 1] = key
+        }
     }
 
     private fun nextSortEntry(kind: Int, sortY: Float, x: Float, y: Float, ref: Any?, col: Int = 0, row: Int = 0): SortEntry {
@@ -85,6 +95,7 @@ class PlatoonWorldRenderer(
         camX: Float,
         camY: Float,
         aimPreview: AimPreview,
+        reducedMotion: Boolean = engine.settings.reducedMotion,
     ) {
         val bp = engine.currentBlueprint
         val map = engine.tileMap
@@ -118,6 +129,7 @@ class PlatoonWorldRenderer(
             viewH = worldH,
             elapsed = engine.elapsedTime,
             scorches = engine.scorches,
+            reducedMotion = reducedMotion,
         )
 
         // Pass 2: Ground props & traps (mines, spikes, teleporters, rubble craters, checkpoints)
@@ -135,12 +147,16 @@ class PlatoonWorldRenderer(
                 }
             }
         }
-        for (s in engine.structures) {
+        val structures = engine.structures
+        for (i in 0 until structures.size) {
+            val s = structures[i]
             if (s.destroyed) {
                 drawSpriteCentered(batch, sprites.structRubble, s.x, s.y, 64f, 64f)
             }
         }
-        for (cp in engine.checkpoints) {
+        val checkpoints = engine.checkpoints
+        for (i in 0 until checkpoints.size) {
+            val cp = checkpoints[i]
             if (cp.captured) {
                 batch.setColor(0.3f, 1f, 0.7f, 1f)
             } else {
@@ -155,31 +171,39 @@ class PlatoonWorldRenderer(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.setColor(0f, 0f, 0f, 0.36f)
-        for (t in engine.troopers) {
+        val troopers = engine.troopers
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
             if (t.alive && t.vehicleId == null) {
                 shapes.ellipse(t.x - 9f, t.y - 12f, 18f, 8f)
             }
         }
-        for (e in engine.enemies) {
+        val enemies = engine.enemies
+        for (i in 0 until enemies.size) {
+            val e = enemies[i]
             if (e.alive) {
                 shapes.ellipse(e.x - 9f, e.y - 12f, 18f, 8f)
             }
         }
-        for (v in engine.vehicles) {
+        val vehicles = engine.vehicles
+        for (i in 0 until vehicles.size) {
+            val v = vehicles[i]
             if (!v.destroyed) {
                 val sy = if (v.type == VehicleType.CHOPPER) v.y - 26f else v.y - 14f
                 val sw = if (v.type == VehicleType.CHOPPER) 48f else 42f
                 shapes.ellipse(v.x - sw * 0.5f, sy, sw, 16f)
             }
         }
-        for (p in engine.projectiles) {
+        val projectiles = engine.projectiles
+        for (i in 0 until projectiles.size) {
+            val p = projectiles[i]
             if (p.kind == ProjectileKind.GRENADE || p.kind == ProjectileKind.EMP_GRENADE) {
                 shapes.ellipse(p.x - 5f, p.y - 4f, 10f, 5f)
             }
         }
         shapes.end()
 
-        // Pass 4: Y-Sorted Battlefield Pass (allocation-free reusable pool)
+        // Pass 4: Y-Sorted Battlefield Pass (allocation-free reusable pool + in-place insertion sort)
         sortPoolUsed = 0
         activeSortList.clear()
         for (row in minRow..maxRow) {
@@ -192,16 +216,22 @@ class PlatoonWorldRenderer(
                 }
             }
         }
-        for (b in engine.barrels) {
+        val barrels = engine.barrels
+        for (i in 0 until barrels.size) {
+            val b = barrels[i]
             if (!b.detonated) activeSortList.add(nextSortEntry(1, b.y, b.x, b.y, b))
         }
-        for (pk in engine.pickups) {
+        val pickups = engine.pickups
+        for (i in 0 until pickups.size) {
+            val pk = pickups[i]
             if (!pk.collected) activeSortList.add(nextSortEntry(2, pk.y, pk.x, pk.y, pk))
         }
-        for (s in engine.structures) {
+        for (i in 0 until structures.size) {
+            val s = structures[i]
             if (!s.destroyed) activeSortList.add(nextSortEntry(3, s.y, s.x, s.y, s))
         }
-        for (v in engine.vehicles) {
+        for (i in 0 until vehicles.size) {
+            val v = vehicles[i]
             if (!v.destroyed && v.type != VehicleType.CHOPPER) {
                 activeSortList.add(nextSortEntry(4, v.y, v.x, v.y, v))
             }
@@ -210,24 +240,31 @@ class PlatoonWorldRenderer(
         if (activeBoss != null && !activeBoss.defeated && !activeBoss.airborne) {
             activeSortList.add(nextSortEntry(5, activeBoss.y, activeBoss.x, activeBoss.y, activeBoss))
         }
-        for (h in engine.hostages) {
+        val hostages = engine.hostages
+        for (i in 0 until hostages.size) {
+            val h = hostages[i]
             if (h.alive && !h.extracted) activeSortList.add(nextSortEntry(6, h.y, h.x, h.y, h))
         }
-        for (c in engine.civilians) {
+        val civilians = engine.civilians
+        for (i in 0 until civilians.size) {
+            val c = civilians[i]
             if (c.alive) activeSortList.add(nextSortEntry(7, c.y, c.x, c.y, c))
         }
-        for (e in engine.enemies) {
+        for (i in 0 until enemies.size) {
+            val e = enemies[i]
             if (e.alive) activeSortList.add(nextSortEntry(8, e.y, e.x, e.y, e))
         }
-        for (t in engine.troopers) {
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
             if (t.alive && t.vehicleId == null) activeSortList.add(nextSortEntry(9, t.y, t.x, t.y, t))
         }
-        activeSortList.sortWith(entryComparator)
+        sortActiveEntriesByYDescending()
 
         // Draw Fireteam selection rings underneath troopers first via blended ShapeRenderer
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Line)
-        for (t in engine.troopers) {
+        for (i in 0 until troopers.size) {
+            val t = troopers[i]
             if (!t.alive || t.vehicleId != null) continue
             val ringColor = when (t.fireteam) {
                 FireteamId.ALPHA, FireteamId.ALL -> GameUiPalette.ACCENT_PRIMARY
@@ -258,7 +295,7 @@ class PlatoonWorldRenderer(
                         PickupKind.RANK_STAR, PickupKind.GOLDEN_STAR -> sprites.propRankStar
                         else -> sprites.propAmmoCrate
                     }
-                    val bob = sin(engine.elapsedTime * 4f + pk.id) * 2.5f
+                    val bob = if (reducedMotion) 0f else sin(engine.elapsedTime * 4f + pk.id) * 2.5f
                     drawSpriteCentered(batch, tex, pk.x, pk.y + bob, 28f, 28f)
                 }
                 3 -> {
@@ -310,7 +347,8 @@ class PlatoonWorldRenderer(
 
         // Pass 5: Airborne Layer Pass (Choppers + rotor blur, airborne boss, projectiles, explosions)
         batch.begin()
-        for (v in engine.vehicles) {
+        for (i in 0 until vehicles.size) {
+            val v = vehicles[i]
             if (!v.destroyed && v.type == VehicleType.CHOPPER) {
                 drawSpriteRotated(batch, sprites.vehChopper, v.x, v.y + 12f, 76f, 76f, v.bodyAngleRad)
             }
@@ -318,7 +356,8 @@ class PlatoonWorldRenderer(
         if (activeBoss != null && !activeBoss.defeated && activeBoss.airborne) {
             drawBossSprite(batch, activeBoss, yOffset = 18f)
         }
-        for (p in engine.projectiles) {
+        for (i in 0 until projectiles.size) {
+            val p = projectiles[i]
             when (p.kind) {
                 ProjectileKind.GRENADE, ProjectileKind.EMP_GRENADE -> {
                     if (p.kind == ProjectileKind.EMP_GRENADE) batch.setColor(0.2f, 0.9f, 1f, 1f)
@@ -337,7 +376,9 @@ class PlatoonWorldRenderer(
                 else -> {}
             }
         }
-        for (fx in engine.explosions) {
+        val explosions = engine.explosions
+        for (i in 0 until explosions.size) {
+            val fx = explosions[i]
             if (!fx.isEmp) {
                 val prog = (fx.elapsed / fx.duration).coerceIn(0f, 1f)
                 val tex = sprites.explosionTexture(prog)
@@ -352,7 +393,8 @@ class PlatoonWorldRenderer(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
         // Rifle tracers & enemy shots
-        for (p in engine.projectiles) {
+        for (i in 0 until projectiles.size) {
+            val p = projectiles[i]
             if (p.kind == ProjectileKind.PLAYER_BULLET) {
                 shapes.setColor(1.0f, 0.92f, 0.45f, 0.95f)
                 shapes.rectLine(p.x, p.y, p.x - p.vx * 0.022f, p.y - p.vy * 0.022f, 2.5f)
@@ -363,7 +405,8 @@ class PlatoonWorldRenderer(
         }
 
         // Chopper blurred rotor disc when occupied/airborne
-        for (v in engine.vehicles) {
+        for (i in 0 until vehicles.size) {
+            val v = vehicles[i]
             if (!v.destroyed && v.type == VehicleType.CHOPPER) {
                 shapes.setColor(0.85f, 0.95f, 1.0f, 0.16f)
                 shapes.circle(v.x, v.y + 12f, 38f, 20)
@@ -371,7 +414,9 @@ class PlatoonWorldRenderer(
         }
 
         // Telegraph danger zones (Boss & Airstrike)
-        for (z in engine.telegraphs) {
+        val telegraphs = engine.telegraphs
+        for (i in 0 until telegraphs.size) {
+            val z = telegraphs[i]
             val fillRatio = 1f - (z.remaining / z.totalDuration).coerceIn(0f, 1f)
             if (z.isPlayerStrike) {
                 shapes.setColor(0.96f, 0.62f, 0.04f, 0.20f)
@@ -385,17 +430,20 @@ class PlatoonWorldRenderer(
 
         // Tactical HP bars (troopers in TACTICAL, structures, boss)
         if (engine.activeRuleset == Ruleset.TACTICAL) {
-            for (t in engine.troopers) {
+            for (i in 0 until troopers.size) {
+                val t = troopers[i]
                 if (!t.alive || t.vehicleId != null) continue
                 drawMiniBar(shapes, t.x - 12f, t.y + 18f, 24f, 3.5f, t.hp.toFloat() / t.maxHp.toFloat(), GameUiPalette.ACCENT_SUCCESS)
             }
         }
-        for (s in engine.structures) {
+        for (i in 0 until structures.size) {
+            val s = structures[i]
             if (!s.destroyed && s.hp < s.maxHp) {
                 drawMiniBar(shapes, s.x - 20f, s.y + 34f, 40f, 4f, s.hp / s.maxHp, GameUiPalette.ACCENT_WARN)
             }
         }
-        for (v in engine.vehicles) {
+        for (i in 0 until vehicles.size) {
+            val v = vehicles[i]
             if (!v.destroyed && v.hp < v.maxHp) {
                 drawMiniBar(shapes, v.x - 20f, v.y + 28f, 40f, 4f, v.hp / v.maxHp, GameUiPalette.ACCENT_PRIMARY)
             }
@@ -407,8 +455,8 @@ class PlatoonWorldRenderer(
             }
         }
 
-        // Weather particles gated on reducedMotion
-        if (!engine.settings.reducedMotion && bp.weather != WeatherType.NONE) {
+        // Weather particles gated on effective reducedMotion
+        if (!reducedMotion && bp.weather != WeatherType.NONE) {
             drawWeatherParticles(shapes, bp.weather, camX - worldW * 0.5f, camY - worldH * 0.5f, worldW, worldH, engine.elapsedTime)
         }
         shapes.end()
@@ -416,20 +464,26 @@ class PlatoonWorldRenderer(
         // EMP shockwave rings, telegraph rings, and live grenade arc/blast-warning preview
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Line)
-        for (fx in engine.explosions) {
+        for (i in 0 until explosions.size) {
+            val fx = explosions[i]
             if (fx.isEmp) {
                 val prog = (fx.elapsed / fx.duration).coerceIn(0f, 1f)
                 shapes.setColor(0.13f, 0.83f, 0.93f, 1f - prog)
                 shapes.circle(fx.x, fx.y, fx.radius * (0.25f + 0.85f * prog), 28)
             }
         }
-        for (z in engine.telegraphs) {
+        for (i in 0 until telegraphs.size) {
+            val z = telegraphs[i]
             shapes.setColor(0.98f, 0.44f, 0.52f, 0.95f)
             shapes.circle(z.x, z.y, z.radius, 24)
         }
         if (aimPreview.active) {
             val ringCol = if (aimPreview.allyInBlast) GameUiPalette.ACCENT_DANGER else GameUiPalette.ACCENT_WARN
-            val pulse = if (aimPreview.allyInBlast) (0.55f + 0.45f * sin(engine.elapsedTime * 14f)) else 0.78f
+            val pulse = if (aimPreview.allyInBlast) {
+                if (reducedMotion) 0.88f else (0.55f + 0.45f * sin(engine.elapsedTime * 14f))
+            } else {
+                0.78f
+            }
             shapes.setColor(ringCol.r, ringCol.g, ringCol.b, pulse)
             shapes.circle(aimPreview.targetX, aimPreview.targetY, aimPreview.blastRadius, 28)
             for (k in 0 until 9) {
@@ -444,9 +498,11 @@ class PlatoonWorldRenderer(
         shapes.end()
 
         // Pass 7 (World Space): Floating status popups ("PROMOTED!", "HOSTAGE SAVED!", "CHECKPOINT!")
-        if (engine.floatingTexts.isNotEmpty()) {
+        val floatingTexts = engine.floatingTexts
+        if (floatingTexts.isNotEmpty()) {
             batch.begin()
-            for (ft in engine.floatingTexts) {
+            for (i in 0 until floatingTexts.size) {
+                val ft = floatingTexts[i]
                 val col = when (ft.colorToken) {
                     1 -> GameUiPalette.ACCENT_WARN
                     2 -> GameUiPalette.ACCENT_DANGER
