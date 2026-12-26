@@ -81,9 +81,8 @@ class PlatoonHudAndModals(
     private var cachedOrdOrdinal: Int = -1
     private var cachedOrdCount: Int = -1
     private var cachedOrdHudLabel: String = ""
-    private var cachedOrdBtnLabel: String = ""
-    private var cachedGrenCount: Int = -1
-    private var cachedGrenBtnLabel: String = ""
+    private var cachedOverflowCount: Int = -1
+    private var cachedOverflowLabel: String = ""
     private var cachedScore: Int = -1
     private var cachedHighScore: Int = -1
     private var cachedScoreLabel: String = ""
@@ -125,6 +124,11 @@ class PlatoonHudAndModals(
         drawRailButtonOffset(shapes, lay.fireteamBravo, leftX, bottomY, engine.activeFireteam == FireteamId.BRAVO, GameUiPalette.ACCENT_WARN)
         drawRailButtonOffset(shapes, lay.fireteamCharlie, leftX, bottomY, engine.activeFireteam == FireteamId.CHARLIE, GameUiPalette.ACCENT_SUCCESS)
         drawRailButtonOffset(shapes, lay.splitButton, leftX, bottomY, engine.isSquadSplit, GameUiPalette.ACCENT_WARN)
+        if (engine.isSquadSplit) {
+            PlatoonUiIcons.drawJoinSquadIcon(shapes, leftX + lay.splitButton.centerX, bottomY + lay.splitButton.centerY, GameUiPalette.ACCENT_WARN, 1.08f)
+        } else {
+            PlatoonUiIcons.drawSplitSquadIcon(shapes, leftX + lay.splitButton.centerX, bottomY + lay.splitButton.centerY, GameUiPalette.TEXT_PRIMARY, 1.08f)
+        }
 
         // Touch Controls (TWIN_STICK or TAP_COMMAND)
         if (engine.settings.controlScheme == com.happypuppy.pocketplatoon.sim.ControlScheme.TWIN_STICK) {
@@ -139,23 +143,53 @@ class PlatoonHudAndModals(
             shapes.circle(leftX + am.centerX + aimKnobDx * am.radius * 0.72f, bottomY + am.centerY + aimKnobDy * am.radius * 0.72f, 22f, 20)
         }
 
-        // Action buttons (zero-alloc offset draws)
+        val selOrd = engine.selectedOrdnance
+        val ordCount = engine.inventory.count(selOrd)
+        val grenCount = engine.inventory.grenades
+
+        // Action buttons (zero-alloc offset draws with Tier 1 vector icons + count badge pills)
+        val grenActive = grenCount > 0
+        val grenIconCol = if (grenActive) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_SECONDARY
+        val grenBadgeBg = if (grenActive) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED
         GameUiPrimitives.drawButtonFilledOffset(shapes, lay.grenadeButton, leftX, bottomY, GameUiPalette.SURFACE_HUD, 12f)
+        PlatoonUiIcons.drawGrenadeIcon(
+            shapes,
+            leftX + lay.grenadeButton.centerX - ACTION_ICON_OFFSET_X,
+            bottomY + lay.grenadeButton.centerY + ACTION_ICON_OFFSET_Y,
+            grenIconCol,
+            GameUiPalette.SURFACE_CARD,
+            1.02f,
+        )
+        drawCountBadgePill(shapes, lay.grenadeButton, leftX, bottomY, grenCount, grenBadgeBg)
+
+        val ordActive = ordCount > 0
+        val ordIconCol = if (ordActive) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY
+        val ordBadgeBg = if (ordActive) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED
         GameUiPrimitives.drawButtonFilledOffset(shapes, lay.heavyButton, leftX, bottomY, GameUiPalette.SURFACE_HUD, 12f)
+        drawOrdnanceIcon(
+            shapes,
+            selOrd,
+            leftX + lay.heavyButton.centerX - ACTION_ICON_OFFSET_X,
+            bottomY + lay.heavyButton.centerY + ACTION_ICON_OFFSET_Y,
+            ordIconCol,
+            GameUiPalette.SURFACE_CARD,
+        )
+        drawCountBadgePill(shapes, lay.heavyButton, leftX, bottomY, ordCount, ordBadgeBg)
+
         GameUiPrimitives.drawButtonFilledOffset(shapes, lay.cycleButton, leftX, bottomY, GameUiPalette.SURFACE_ELEVATED, 10f)
+        PlatoonUiIcons.drawSwapArrowsIcon(shapes, leftX + lay.cycleButton.centerX, bottomY + lay.cycleButton.centerY, GameUiPalette.TEXT_PRIMARY, 1.08f)
 
         val boardState = engine.canBoardVehicleState()
         val canBoard = boardState != 0
         val isMounted = boardState == 2
         if (canBoard) {
-            GameUiPrimitives.drawButtonFilledOffset(
-                shapes,
-                lay.boardExitButton,
-                leftX,
-                bottomY,
-                if (isMounted) GameUiPalette.ACCENT_WARN else GameUiPalette.ACCENT_SUCCESS,
-                12f,
-            )
+            val boardBg = if (isMounted) GameUiPalette.ACCENT_WARN else GameUiPalette.ACCENT_SUCCESS
+            GameUiPrimitives.drawButtonFilledOffset(shapes, lay.boardExitButton, leftX, bottomY, boardBg, 12f)
+            if (isMounted) {
+                PlatoonUiIcons.drawExitVehicleIcon(shapes, leftX + lay.boardExitButton.centerX, bottomY + lay.boardExitButton.centerY, GameUiPalette.BG_CANVAS, boardBg, 1.12f)
+            } else {
+                PlatoonUiIcons.drawBoardVehicleIcon(shapes, leftX + lay.boardExitButton.centerX, bottomY + lay.boardExitButton.centerY, GameUiPalette.BG_CANVAS, boardBg, 1.12f)
+            }
         }
         shapes.end()
 
@@ -218,19 +252,10 @@ class PlatoonHudAndModals(
             cachedSquadLabel = "SQD $aliveTrooperCount ($rankAbbr)"
         }
 
-        val selOrd = engine.selectedOrdnance
-        val ordCount = engine.inventory.count(selOrd)
         if (selOrd.ordinal != cachedOrdOrdinal || ordCount != cachedOrdCount) {
             cachedOrdOrdinal = selOrd.ordinal
             cachedOrdCount = ordCount
             cachedOrdHudLabel = "${selOrd.shortLabel}:$ordCount"
-            cachedOrdBtnLabel = "${selOrd.shortLabel} $ordCount"
-        }
-
-        val grenCount = engine.inventory.grenades
-        if (grenCount != cachedGrenCount) {
-            cachedGrenCount = grenCount
-            cachedGrenBtnLabel = "GRN $grenCount"
         }
 
         val hi = (if (engine.mode == GameMode.ARCADE_BLITZ) engine.saveData.arcadeHighScore else engine.saveData.campaignHighScore)
@@ -258,15 +283,16 @@ class PlatoonHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "A", leftX + lay.fireteamAlpha.centerX, bottomY + lay.fireteamAlpha.centerY, 0.54f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "B", leftX + lay.fireteamBravo.centerX, bottomY + lay.fireteamBravo.centerY, 0.54f, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "C", leftX + lay.fireteamCharlie.centerX, bottomY + lay.fireteamCharlie.centerY, 0.54f, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, if (engine.isSquadSplit) "JOIN" else "SPLT", leftX + lay.splitButton.centerX, bottomY + lay.splitButton.centerY, 0.44f, GameUiPalette.TEXT_PRIMARY)
 
-        // Action button labels (fitted inside button width so HOMING 9 / GRN 99 never overflow)
-        GameUiPrimitives.drawFittedCenteredText(batch, sprites.font, layout, cachedGrenBtnLabel, leftX + lay.grenadeButton.centerX, bottomY + lay.grenadeButton.centerY, lay.grenadeButton.w - 8f, 0.46f, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawFittedCenteredText(batch, sprites.font, layout, cachedOrdBtnLabel, leftX + lay.heavyButton.centerX, bottomY + lay.heavyButton.centerY, lay.heavyButton.w - 8f, 0.44f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawFittedCenteredText(batch, sprites.font, layout, "SWAP", leftX + lay.cycleButton.centerX, bottomY + lay.cycleButton.centerY, lay.cycleButton.w - 8f, 0.44f, GameUiPalette.TEXT_SECONDARY)
-        if (canBoard) {
-            GameUiPrimitives.drawFittedCenteredText(batch, sprites.font, layout, if (isMounted) "EXIT" else "RIDE", leftX + lay.boardExitButton.centerX, bottomY + lay.boardExitButton.centerY, lay.boardExitButton.w - 8f, 0.48f, GameUiPalette.BG_CANVAS)
-        }
+        // Compact numeric count badges for grenade & heavy ordnance (no text labels)
+        drawCountBadgeText(
+            batch, lay.grenadeButton, leftX, bottomY, grenCount,
+            if (grenActive) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
+        )
+        drawCountBadgeText(
+            batch, lay.heavyButton, leftX, bottomY, ordCount,
+            if (ordActive) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
+        )
 
         if (!toastMessage.isNullOrBlank()) {
             val col = if (toastWarning) GameUiPalette.ACCENT_DANGER else GameUiPalette.ACCENT_SUCCESS
@@ -807,7 +833,89 @@ class PlatoonHudAndModals(
         GameUiPrimitives.drawButtonFilledOffset(shapes, rect, leftX, bottomY, tmpColor, 10f)
     }
 
+    private fun drawOrdnanceIcon(
+        shapes: ShapeRenderer,
+        type: OrdnanceType,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+    ) {
+        when (type) {
+            OrdnanceType.GRENADE -> PlatoonUiIcons.drawGrenadeIcon(shapes, cx, cy, color, bgCutout, 1.02f)
+            OrdnanceType.ROCKET -> PlatoonUiIcons.drawRocketIcon(shapes, cx, cy, color, bgCutout, 1.04f)
+            OrdnanceType.HOMING -> PlatoonUiIcons.drawHomingMissileIcon(shapes, cx, cy, color, bgCutout, 1.04f)
+            OrdnanceType.EMP -> PlatoonUiIcons.drawEmpPulseIcon(shapes, cx, cy, color, 1.02f)
+            OrdnanceType.AIRSTRIKE -> PlatoonUiIcons.drawAirstrikeIcon(shapes, cx, cy, color, 1.04f)
+        }
+    }
+
+    private fun countBadgeWidth(count: Int): Float = when {
+        count >= 100 -> BADGE_WIDTH_3
+        count >= 10 -> BADGE_WIDTH_2
+        else -> BADGE_WIDTH_1
+    }
+
+    private fun countString(count: Int): String {
+        val clamped = count.coerceAtLeast(0)
+        if (clamped < COUNT_STRINGS.size) return COUNT_STRINGS[clamped]
+        if (clamped != cachedOverflowCount) {
+            cachedOverflowCount = clamped
+            cachedOverflowLabel = clamped.toString()
+        }
+        return cachedOverflowLabel
+    }
+
+    private fun drawCountBadgePill(
+        shapes: ShapeRenderer,
+        rect: SimRect,
+        leftX: Float,
+        bottomY: Float,
+        count: Int,
+        bg: Color,
+    ) {
+        val bw = countBadgeWidth(count)
+        val bx = leftX + rect.x + rect.w - bw - BADGE_MARGIN
+        val by = bottomY + rect.y + BADGE_MARGIN
+        GameUiPrimitives.drawRoundedRectFilled(shapes, bx, by, bw, BADGE_HEIGHT, BADGE_RADIUS, bg)
+    }
+
+    private fun drawCountBadgeText(
+        batch: SpriteBatch,
+        rect: SimRect,
+        leftX: Float,
+        bottomY: Float,
+        count: Int,
+        textColor: Color,
+    ) {
+        val bw = countBadgeWidth(count)
+        val bcx = leftX + rect.x + rect.w - BADGE_MARGIN - bw * 0.5f
+        val bcy = bottomY + rect.y + BADGE_MARGIN + BADGE_HEIGHT * 0.5f
+        GameUiPrimitives.drawFittedCenteredText(
+            batch,
+            sprites.font,
+            layout,
+            countString(count),
+            bcx,
+            bcy,
+            bw - 6f,
+            BADGE_TEXT_SCALE,
+            textColor,
+        )
+    }
+
     companion object {
+        private const val ACTION_ICON_OFFSET_X = 4f
+        private const val ACTION_ICON_OFFSET_Y = 6f
+        private const val BADGE_HEIGHT = 19f
+        private const val BADGE_RADIUS = 7f
+        private const val BADGE_MARGIN = 3f
+        private const val BADGE_WIDTH_1 = 22f
+        private const val BADGE_WIDTH_2 = 28f
+        private const val BADGE_WIDTH_3 = 34f
+        private const val BADGE_TEXT_SCALE = 0.40f
+        private val COUNT_STRINGS: Array<String> = Array(100) { it.toString() }
+
         val HOW_TO_PLAY_LINES: List<String> = listOf(
             "1. LEFT STICK moves squad / vehicles; RIGHT STICK aims & fires rifles.",
             "2. RIFLES never hit allies, but cannot break huts, turrets, or tanks.",

@@ -300,12 +300,26 @@ class SaveCodecAndThemeTest {
             }
         }
 
-        // Ordnance buttons (64u wide -> 56u inner) fit HOMING 9 and GRN 99 cleanly
+        // Compact numeric count badges fit cleanly inside 22u / 28u / 34u corner pills
+        val badgeChecks = listOf(
+            "0" to (22f - 6f),
+            "9" to (22f - 6f),
+            "99" to (28f - 6f),
+            "999" to (34f - 6f),
+        )
+        for ((badgeText, innerW) in badgeChecks) {
+            val fs = fittedScale(badgeText, 0.40f, innerW)
+            assertTrue("Badge '$badgeText' fitted scale $fs too small", fs >= 0.30f)
+            assertTrue("Badge '$badgeText' fits pill inner width $innerW", rawWidth(badgeText, fs) <= innerW + 0.5f)
+        }
+
+        // Top HUD bar ordnance readout fits inside the HUD column (0.13 * 866u)
+        val hudOrdColW = minHudUsableW * 0.13f
         for (ord in OrdnanceType.entries) {
-            val lbl = "${ord.shortLabel} 99"
-            val fs = fittedScale(lbl, 0.44f, 64f - 8f)
-            assertTrue("Ordnance button '$lbl' fitted scale $fs too small", fs >= 0.25f)
-            assertTrue("Ordnance button '$lbl' fits 56u inner", rawWidth(lbl, fs) <= 56.5f)
+            val lbl = "${ord.shortLabel}:99"
+            val fs = fittedScale(lbl, 0.52f, hudOrdColW)
+            assertTrue("HUD ordnance label '$lbl' fitted scale $fs too small", fs >= 0.30f)
+            assertTrue("HUD ordnance label '$lbl' fits column", rawWidth(lbl, fs) <= hudOrdColW + 0.5f)
         }
     }
 

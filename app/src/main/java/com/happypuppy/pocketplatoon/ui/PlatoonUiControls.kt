@@ -42,6 +42,11 @@ object PlatoonUiControls {
 
     val ALL: List<PlatoonIconControlSpec> = listOf(
         PlatoonIconControlSpec("hud_pause", "Pause operation", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET),
+        PlatoonIconControlSpec("gameplay_grenade", "Throw grenade", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET),
+        PlatoonIconControlSpec("gameplay_heavy", "Fire heavy ordnance", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET),
+        PlatoonIconControlSpec("gameplay_cycle", "Cycle heavy ordnance", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET),
+        PlatoonIconControlSpec("gameplay_board_exit", "Board or exit vehicle", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET),
+        PlatoonIconControlSpec("gameplay_split_join", "Split or join squad", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.HUD, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET),
         PlatoonIconControlSpec("title_how_to", "How to command", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.TITLE),
         PlatoonIconControlSpec("title_settings", "Open settings", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.TITLE),
         PlatoonIconControlSpec("title_about", "About Pocket Platoon", PlatoonControlTier.ICON_ONLY, PlatoonControlGroup.TITLE),
@@ -163,5 +168,25 @@ object PlatoonUiControls {
         val layout = PlatoonLayout()
         layout.recompute(worldW, worldH, safeTopInset, leftHanded, safeBottomInset, safeLeftInset, safeRightInset)
         return layout.pauseButton
+    }
+
+    fun gameplayActionRects(
+        worldW: Float,
+        worldH: Float,
+        safeTopInset: Float = 0f,
+        leftHanded: Boolean = false,
+        safeBottomInset: Float = 0f,
+        safeLeftInset: Float = 0f,
+        safeRightInset: Float = 0f,
+    ): Map<String, SimRect> {
+        val layout = PlatoonLayout()
+        layout.recompute(worldW, worldH, safeTopInset, leftHanded, safeBottomInset, safeLeftInset, safeRightInset)
+        return linkedMapOf(
+            "gameplay_grenade" to layout.grenadeButton,
+            "gameplay_heavy" to layout.heavyButton,
+            "gameplay_cycle" to layout.cycleButton,
+            "gameplay_board_exit" to layout.boardExitButton,
+            "gameplay_split_join" to layout.splitButton,
+        )
     }
 }

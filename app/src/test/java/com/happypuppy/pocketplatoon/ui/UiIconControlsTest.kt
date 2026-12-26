@@ -45,7 +45,17 @@ class UiIconControlsTest {
     fun allControlsHaveUniqueIdsDescriptionsAndTouchTargetFloor() {
         val ids = PlatoonUiControls.ALL.map { it.id }
         assertEquals("Control IDs must be unique", ids.size, ids.toSet().size)
-        assertTrue("Registry must cover all icon controls", PlatoonUiControls.ALL.size >= 18)
+        assertTrue("Registry must cover all icon controls", PlatoonUiControls.ALL.size >= 23)
+        val requiredGameplayIds = listOf(
+            "gameplay_grenade",
+            "gameplay_heavy",
+            "gameplay_cycle",
+            "gameplay_board_exit",
+            "gameplay_split_join",
+        )
+        for (reqId in requiredGameplayIds) {
+            assertTrue("Missing registered gameplay control '$reqId'", ids.contains(reqId))
+        }
 
         for (spec in PlatoonUiControls.ALL) {
             assertTrue("${spec.id} contentDescription must be non-blank", spec.contentDescription.isNotBlank())
@@ -72,6 +82,40 @@ class UiIconControlsTest {
             assertFalse("Settings and About must not overlap", overlaps(settings, about))
             assertTrue("HowTo-Settings gap >= 8", gap(howTo, settings) >= PlatoonUiControls.MIN_GAP - 0.01f)
             assertTrue("Settings-About gap >= 8", gap(settings, about) >= PlatoonUiControls.MIN_GAP - 0.01f)
+        }
+    }
+
+    @Test
+    fun gameplayIconControlsMeetTouchTargetsGapsAndNonOverlap() {
+        val expectedIds = setOf(
+            "gameplay_grenade",
+            "gameplay_heavy",
+            "gameplay_cycle",
+            "gameplay_board_exit",
+            "gameplay_split_join",
+        )
+        for ((w, h) in viewports) {
+            for (leftHanded in listOf(false, true)) {
+                val rectsMap = PlatoonUiControls.gameplayActionRects(w, h, leftHanded = leftHanded)
+                assertEquals("Gameplay action rects match registry IDs", expectedIds, rectsMap.keys)
+                val entries = rectsMap.entries.toList()
+                val pause = PlatoonUiControls.hudPauseRect(w, h, leftHanded = leftHanded)
+                for ((id, r) in entries) {
+                    assertTrue("$id width >= 48 (lh=$leftHanded, ${w}x${h})", r.w >= PlatoonUiControls.MIN_TOUCH_TARGET)
+                    assertTrue("$id height >= 48 (lh=$leftHanded, ${w}x${h})", r.h >= PlatoonUiControls.MIN_TOUCH_TARGET)
+                    assertTrue("$id inside viewport bounds", r.x >= 0f && r.y >= 0f && r.x + r.w <= w && r.y + r.h <= h)
+                    assertFalse("$id must not overlap pause button", overlaps(r, pause))
+                    assertTrue("$id gap to pause >= 8", gap(r, pause) >= PlatoonUiControls.MIN_GAP - 0.01f)
+                }
+                for (i in entries.indices) {
+                    for (j in i + 1 until entries.size) {
+                        val (idA, a) = entries[i]
+                        val (idB, b) = entries[j]
+                        assertFalse("$idA and $idB must not overlap (lh=$leftHanded, ${w}x${h})", overlaps(a, b))
+                        assertTrue("$idA-$idB gap >= 8 (lh=$leftHanded, ${w}x${h})", gap(a, b) >= PlatoonUiControls.MIN_GAP - 0.01f)
+                    }
+                }
+            }
         }
     }
 
